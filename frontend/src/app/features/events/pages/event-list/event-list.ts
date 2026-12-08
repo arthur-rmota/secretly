@@ -13,17 +13,18 @@ import { AuthService } from '../../../auth/services/auth.service';
 export class EventList {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-
   readonly loggingOut = signal(false);
   readonly errorMessage = signal('');
-
+  readonly currentUser = this.authService.currentUser;
+  
   logout(): void {
     if (this.loggingOut()) return;
 
     this.errorMessage.set('');
     this.loggingOut.set(true);
 
-    this.authService.logout()
+    this.authService
+      .logout()
       .pipe(finalize(() => this.loggingOut.set(false)))
       .subscribe({
         next: () => this.redirectToLogin(),
@@ -33,9 +34,7 @@ export class EventList {
             return;
           }
 
-          this.errorMessage.set(
-            'Não foi possível sair. Tente novamente.',
-          );
+          this.errorMessage.set('Não foi possível sair. Tente novamente.');
         },
       });
   }

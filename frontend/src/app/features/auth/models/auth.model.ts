@@ -27,3 +27,8 @@ export interface CurrentUserResponse {
   name: string;
   email: string;
 }
+
+export type AuthState =
+  | { status: 'unknown'; user: null }
+  | { status: 'anonymous'; user: null }
+  | { status: 'authenticated'; user: CurrentUserResponse };

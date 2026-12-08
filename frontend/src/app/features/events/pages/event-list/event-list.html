@@ -2,15 +2,16 @@
   <header class="events-header">
     <div>
       <h1>Meus eventos</h1>
-      <p>Bem-vindo ao Secretly!</p>
+      <p>
+        Olá,
+        {{
+          (currentUser()?.name?.split(' ')[0] || '').charAt(0).toUpperCase() +
+            (currentUser()?.name?.split(' ')[0] || '').slice(1).toLowerCase()
+        }}!
+      </p>
     </div>
 
-    <button
-      type="button"
-      class="logout-button"
-      [disabled]="loggingOut()"
-      (click)="logout()"
-    >
+    <button type="button" class="logout-button" [disabled]="loggingOut()" (click)="logout()">
       {{ loggingOut() ? 'Saindo...' : 'Sair' }}
     </button>
   </header>
