@@ -8,7 +8,7 @@ import com.secretly.common.storage.ImageStorageService;
 import org.springframework.web.multipart.MultipartFile;
 import com.secretly.participant.entity.Participant;
 import com.secretly.participant.repository.ParticipantRepository;
-
+import java.util.UUID;
 import com.secretly.user.entity.User;
 import com.secretly.user.repository.UserRepository;
 
@@ -93,6 +93,26 @@ public class EventService {
                                 savedEvent.getStatus(),
                                 savedParticipant.getId(),
                                 savedEvent.getCreatedAt());
+        }
+
+        @Transactional(readOnly = true)
+        public ImageStorageService.StoredImage getCover(
+                        String hostEmail,
+                        UUID eventId) {
+                Event event = eventRepository.findById(eventId)
+                                .filter(found -> found.getHost().getEmail().equals(hostEmail))
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getCoverImageKey() == null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Evento sem imagem de capa.");
+                }
+
+                return imageStorageService.downloadImage(
+                                event.getCoverImageKey());
         }
 
         private void validateExchangeDate(LocalDate exchangeDate) {

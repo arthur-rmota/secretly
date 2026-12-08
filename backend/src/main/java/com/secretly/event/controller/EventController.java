@@ -3,7 +3,9 @@ package com.secretly.event.controller;
 import com.secretly.event.dto.CreateEventRequest;
 import com.secretly.event.dto.CreateEventResponse;
 import com.secretly.event.service.EventService;
-
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import java.util.UUID;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -23,16 +25,29 @@ public class EventController {
         this.eventService = eventService;
     }
 
+    @GetMapping("/{eventId}/cover")
+    public ResponseEntity<byte[]> getCover(
+            Principal principal,
+            @PathVariable UUID eventId) {
+        var image = eventService.getCover(
+                principal.getName(),
+                eventId);
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(image.contentType()))
+                .cacheControl(CacheControl.noStore())
+                .body(image.content());
+    }
+
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public CreateEventResponse create(
             Principal principal,
-            @Valid @RequestBody CreateEventRequest request
-    ) {
+            @Valid @RequestBody CreateEventRequest request) {
         return eventService.create(
                 principal.getName(),
-                request
-        );
+                request);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -40,16 +55,12 @@ public class EventController {
     public CreateEventResponse createWithCover(
             Principal principal,
 
-            @Valid @RequestPart("event")
-            CreateEventRequest request,
+            @Valid @RequestPart("event") CreateEventRequest request,
 
-            @RequestPart(value = "cover", required = false)
-            MultipartFile cover
-    ) {
+            @RequestPart(value = "cover", required = false) MultipartFile cover) {
         return eventService.create(
                 principal.getName(),
                 request,
-                cover
-        );
+                cover);
     }
 }
