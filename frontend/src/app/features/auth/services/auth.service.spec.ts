@@ -110,4 +110,29 @@ describe('AuthService', () => {
 
     expect(await result).toEqual(user);
   });
+
+  it('should logout after obtaining CSRF token', async () => {
+    const result = firstValueFrom(service.logout());
+
+    const csrfRequest = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+
+    csrfRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const logoutRequest = httpTesting.expectOne('/api/auth/logout');
+
+    expect(logoutRequest.request.method).toBe('POST');
+    expect(logoutRequest.request.body).toBeNull();
+
+    logoutRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    await result;
+  });
 });
