@@ -4,7 +4,7 @@ import { provideRouter, Router, NavigationEnd } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
+import { signal } from '@angular/core';
 import { Login } from './login';
 import { AuthService } from '../../services/auth.service';
 import { routes } from '../../../../app.routes';
@@ -17,6 +17,7 @@ describe('Login and route protection', () => {
   const authServiceMock = {
     login: vi.fn(),
     getCurrentUser: vi.fn(),
+    currentUser: signal(null),
   };
 
   const credentials = {
@@ -29,9 +30,12 @@ describe('Login and route protection', () => {
     authServiceMock.getCurrentUser.mockReset();
 
     authServiceMock.getCurrentUser.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 401,
-      })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+          }),
+      ),
     );
 
     TestBed.configureTestingModule({
@@ -70,17 +74,14 @@ describe('Login and route protection', () => {
     component.form.setValue(credentials);
 
     const navigation = firstValueFrom(
-      router.events.pipe(
-        filter(event => event instanceof NavigationEnd),
-      ),
+      router.events.pipe(filter((event) => event instanceof NavigationEnd)),
     );
 
     component.submit();
 
     await navigation;
 
-    expect(authServiceMock.login)
-      .toHaveBeenCalledWith(credentials);
+    expect(authServiceMock.login).toHaveBeenCalledWith(credentials);
 
     expect(router.url).toBe('/eventos');
     expect(component.loading()).toBe(false);
@@ -88,16 +89,18 @@ describe('Login and route protection', () => {
 
   it('should display invalid credentials error', () => {
     authServiceMock.login.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 401,
-      })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+          }),
+      ),
     );
 
     component.form.setValue(credentials);
     component.submit();
 
-    expect(component.errorMessage())
-      .toBe('E-mail ou senha incorretos.');
+    expect(component.errorMessage()).toBe('E-mail ou senha incorretos.');
 
     expect(component.loading()).toBe(false);
     expect(router.url).toBe('/login');
@@ -106,8 +109,7 @@ describe('Login and route protection', () => {
   it('should block unauthenticated access to events', async () => {
     await harness.navigateByUrl('/eventos');
 
-    expect(authServiceMock.getCurrentUser)
-      .toHaveBeenCalled();
+    expect(authServiceMock.getCurrentUser).toHaveBeenCalled();
 
     expect(router.url).toBe('/login');
   });

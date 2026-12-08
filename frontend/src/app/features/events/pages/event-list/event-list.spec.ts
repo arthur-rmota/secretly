@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
+import { signal } from '@angular/core';
 import { EventList } from './event-list';
 import { AuthService } from '../../../auth/services/auth.service';
 
@@ -13,6 +13,7 @@ describe('EventList', () => {
 
   const authServiceMock = {
     logout: vi.fn(),
+    currentUser: signal(null),
   };
 
   const routerMock = {
@@ -55,43 +56,41 @@ describe('EventList', () => {
 
     expect(authServiceMock.logout).toHaveBeenCalledOnce();
 
-    expect(routerMock.navigateByUrl).toHaveBeenCalledWith(
-      '/login',
-      { replaceUrl: true },
-    );
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true });
 
     expect(component.loggingOut()).toBe(false);
   });
 
   it('should redirect when session is already expired', () => {
     authServiceMock.logout.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 401,
-      })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+          }),
+      ),
     );
 
     component.logout();
 
-    expect(routerMock.navigateByUrl).toHaveBeenCalledWith(
-      '/login',
-      { replaceUrl: true },
-    );
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true });
 
     expect(component.loggingOut()).toBe(false);
   });
 
   it('should display error when logout fails', () => {
     authServiceMock.logout.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 500,
-      })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+          }),
+      ),
     );
 
     component.logout();
 
-    expect(component.errorMessage()).toBe(
-      'Não foi possível sair. Tente novamente.',
-    );
+    expect(component.errorMessage()).toBe('Não foi possível sair. Tente novamente.');
 
     expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
     expect(component.loggingOut()).toBe(false);
