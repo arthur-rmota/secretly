@@ -1,0 +1,157 @@
+package com.secretly.event.service;
+
+import com.secretly.event.dto.CreateEventRequest;
+import com.secretly.event.dto.CreateEventResponse;
+import com.secretly.event.entity.Event;
+import com.secretly.event.repository.EventRepository;
+
+import com.secretly.participant.entity.Participant;
+import com.secretly.participant.repository.ParticipantRepository;
+
+import com.secretly.user.entity.User;
+import com.secretly.user.repository.UserRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+@Service
+public class EventService {
+
+    private final EventRepository eventRepository;
+    private final ParticipantRepository participantRepository;
+    private final UserRepository userRepository;
+
+    public EventService(
+            EventRepository eventRepository,
+            ParticipantRepository participantRepository,
+            UserRepository userRepository
+    ) {
+        this.eventRepository = eventRepository;
+        this.participantRepository = participantRepository;
+        this.userRepository = userRepository;
+    }
+
+    @Transactional
+    public CreateEventResponse create(
+            String hostEmail,
+            CreateEventRequest request
+    ) {
+        User host = userRepository.findByEmail(hostEmail)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Usuário não autenticado."
+                ));
+
+        validateExchangeDate(request.exchangeDate());
+
+        validateBudget(request);
+
+        Event event = new Event(
+                host,
+                request.name().strip(),
+                normalizeOptionalText(request.description()),
+                request.exchangeDate(),
+                null,
+                request.budgetMin(),
+                request.budgetMax()
+        );
+
+        Event savedEvent = eventRepository.save(event);
+
+        Participant hostParticipant = new Participant(
+                savedEvent,
+                host,
+                host.getName()
+        );
+
+        Participant savedParticipant =
+                participantRepository.saveAndFlush(hostParticipant);
+
+        return new CreateEventResponse(
+                savedEvent.getId(),
+                savedEvent.getName(),
+                savedEvent.getDescription(),
+                savedEvent.getExchangeDate(),
+                request.budgetMode(),
+                savedEvent.getBudgetMin(),
+                savedEvent.getBudgetMax(),
+                savedEvent.getStatus(),
+                savedParticipant.getId(),
+                savedEvent.getCreatedAt()
+        );
+    }
+
+    private void validateExchangeDate(LocalDate exchangeDate) {
+        LocalDate today = LocalDate.now(
+                ZoneId.of("America/Sao_Paulo")
+        );
+
+        if (exchangeDate != null && exchangeDate.isBefore(today)) {
+            throw invalidRequest(
+                    "A data da troca não pode estar no passado."
+            );
+        }
+    }
+
+    private void validateBudget(CreateEventRequest request) {
+        BigDecimal min = request.budgetMin();
+        BigDecimal max = request.budgetMax();
+
+        if (request.budgetMode() == null) {
+            throw invalidRequest(
+                    "Informe a opção de orçamento."
+            );
+        }
+
+        boolean valid = switch (request.budgetMode()) {
+            case NONE -> min == null && max == null;
+
+            case MINIMUM -> min != null && max == null;
+
+            case MAXIMUM -> min == null && max != null;
+
+            case RANGE -> min != null && max != null;
+        };
+
+        if (!valid) {
+            throw invalidRequest(
+                    "Os valores não correspondem à opção de orçamento."
+            );
+        }
+
+        if ((min != null && min.signum() < 0)
+                || (max != null && max.signum() < 0)) {
+            throw invalidRequest(
+                    "Os valores do orçamento não podem ser negativos."
+            );
+        }
+
+        if (min != null && max != null
+                && max.compareTo(min) < 0) {
+            throw invalidRequest(
+                    "O valor máximo não pode ser inferior ao mínimo."
+            );
+        }
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.strip();
+    }
+
+    private ResponseStatusException invalidRequest(String message) {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                message
+        );
+    }
+}
