@@ -207,4 +207,78 @@ describe('AuthService', () => {
     expect(service.currentUser()).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
   });
+  it('should request password recovery after obtaining CSRF token', async () => {
+    const request = {
+      email: 'testes@secretly.com',
+    };
+
+    const result = firstValueFrom(service.forgotPassword(request));
+
+    const csrfRequest = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+
+    csrfRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const forgotRequest = httpTesting.expectOne('/api/auth/forgot-password');
+
+    expect(forgotRequest.request.method).toBe('POST');
+    expect(forgotRequest.request.body).toEqual(request);
+
+    forgotRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    await result;
+  });
+
+  it('should reset password and clear previous authentication state', async () => {
+    const initialResult = firstValueFrom(service.getCurrentUser());
+
+    httpTesting.expectOne('/api/auth/me').flush({
+      id: '123',
+      name: 'Testes',
+      email: 'testes@secretly.com',
+    });
+
+    await initialResult;
+
+    expect(service.isAuthenticated()).toBe(true);
+
+    const request = {
+      token: 'a'.repeat(43),
+      newPassword: 'NovaSenha123',
+    };
+
+    const result = firstValueFrom(service.resetPassword(request));
+
+    const csrfRequest = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+
+    csrfRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const resetRequest = httpTesting.expectOne('/api/auth/reset-password');
+
+    expect(resetRequest.request.method).toBe('POST');
+    expect(resetRequest.request.body).toEqual(request);
+
+    resetRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    await result;
+
+    expect(service.status()).toBe('unknown');
+    expect(service.currentUser()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
 });
