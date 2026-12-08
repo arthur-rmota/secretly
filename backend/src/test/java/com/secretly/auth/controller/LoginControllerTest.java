@@ -28,138 +28,223 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({
-    LoginController.class,
-    AuthController.class
+                LoginController.class,
+                AuthController.class
 })
 @Import({
-    SecurityConfig.class,
-    AuthenticationConfig.class,
-    AuthService.class
+                SecurityConfig.class,
+                AuthenticationConfig.class,
+                AuthService.class
 })
 class LoginControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+        @Autowired
+        private PasswordEncoder passwordEncoder;
 
-    @MockitoBean
-    private UserRepository userRepository;
+        @MockitoBean
+        private UserRepository userRepository;
 
-    private static final String EMAIL = "testes@secretly.com";
-    private static final String PASSWORD = "admin123";
+        private static final String EMAIL = "testes@secretly.com";
+        private static final String PASSWORD = "admin123";
 
-    private static final String VALID_REQUEST = """
-            {
-                "email": "testes@secretly.com",
-                "password": "admin123"
-            }
-            """;
-
-    private void mockRegisteredUser() {
-        User user = new User(
-                "Testes",
-                EMAIL,
-                passwordEncoder.encode(PASSWORD)
-        );
-
-        when(userRepository.findByEmail(EMAIL))
-                .thenReturn(Optional.of(user));
-    }
-
-    private MockHttpServletRequestBuilder loginWithCsrf()
-            throws Exception {
-
-        Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
-                .andExpect(status().isNoContent())
-                .andReturn()
-                .getResponse()
-                .getCookie("XSRF-TOKEN");
-
-        assertNotNull(csrfCookie);
-
-        return post("/api/auth/login")
-                .cookie(csrfCookie)
-                .header("X-XSRF-TOKEN", csrfCookie.getValue())
-                .contentType(MediaType.APPLICATION_JSON);
-    }
-
-    @Test
-    void shouldLoginAndAccessCurrentUser() throws Exception {
-        mockRegisteredUser();
-
-        MvcResult result = mockMvc.perform(loginWithCsrf()
-                .content(VALID_REQUEST))
-                .andExpect(status().isNoContent())
-                .andReturn();
-
-        MockHttpSession session = (MockHttpSession)
-                result.getRequest().getSession(false);
-
-        assertNotNull(session);
-
-        mockMvc.perform(get("/api/auth/me").session(session))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Testes"))
-                .andExpect(jsonPath("$.email").value(EMAIL))
-                .andExpect(jsonPath("$.password").doesNotExist())
-                .andExpect(jsonPath("$.passwordHash").doesNotExist());
-    }
-
-    @Test
-    void shouldRejectIncorrectPassword() throws Exception {
-        mockRegisteredUser();
-
-        mockMvc.perform(loginWithCsrf()
-                .content("""
+        private static final String VALID_REQUEST = """
                         {
                             "email": "testes@secretly.com",
-                            "password": "senhaerrada"
+                            "password": "admin123"
                         }
-                        """))
-                .andExpect(status().isUnauthorized());
-    }
+                        """;
 
-    @Test
-    void shouldRejectUnknownEmail() throws Exception {
-        when(userRepository.findByEmail(EMAIL))
-                .thenReturn(Optional.empty());
+        private void mockRegisteredUser() {
+                User user = new User(
+                                "Testes",
+                                EMAIL,
+                                passwordEncoder.encode(PASSWORD));
 
-        mockMvc.perform(loginWithCsrf()
-                .content(VALID_REQUEST))
-                .andExpect(status().isUnauthorized());
-    }
+                when(userRepository.findByEmail(EMAIL))
+                                .thenReturn(Optional.of(user));
+        }
 
-    @Test
-    void shouldRejectInvalidData() throws Exception {
-        mockMvc.perform(loginWithCsrf()
-                .content("""
-                        {
-                            "email": "",
-                            "password": ""
-                        }
-                        """))
-                .andExpect(status().isBadRequest());
+        private MockHttpServletRequestBuilder loginWithCsrf()
+                        throws Exception {
 
-        verifyNoInteractions(userRepository);
-    }
+                Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
 
-    @Test
-    void shouldRejectLoginWithoutCsrfToken() throws Exception {
-        mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(VALID_REQUEST))
-                .andExpect(status().isForbidden());
+                assertNotNull(csrfCookie);
 
-        verifyNoInteractions(userRepository);
-    }
+                return post("/api/auth/login")
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                .contentType(MediaType.APPLICATION_JSON);
+        }
 
-    @Test
-    void shouldRejectUnauthenticatedCurrentUser() throws Exception {
-        mockMvc.perform(get("/api/auth/me"))
-                .andExpect(status().isUnauthorized());
+        private MockHttpSession authenticatedSession() throws Exception {
+                mockRegisteredUser();
 
-        verifyNoInteractions(userRepository);
-    }
+                MvcResult result = mockMvc.perform(loginWithCsrf()
+                                .content(VALID_REQUEST))
+                                .andExpect(status().isNoContent())
+                                .andReturn();
+
+                MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+
+                assertNotNull(session);
+
+                return session;
+        }
+
+        private Cookie getCsrfCookie(MockHttpSession session)
+                        throws Exception {
+
+                Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf")
+                                .session(session))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                return csrfCookie;
+        }
+
+        @Test
+        void shouldLoginAndAccessCurrentUser() throws Exception {
+                mockRegisteredUser();
+
+                MvcResult result = mockMvc.perform(loginWithCsrf()
+                                .content(VALID_REQUEST))
+                                .andExpect(status().isNoContent())
+                                .andReturn();
+
+                MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+
+                assertNotNull(session);
+
+                mockMvc.perform(get("/api/auth/me").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("Testes"))
+                                .andExpect(jsonPath("$.email").value(EMAIL))
+                                .andExpect(jsonPath("$.password").doesNotExist())
+                                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        }
+
+        @Test
+        void shouldRejectIncorrectPassword() throws Exception {
+                mockRegisteredUser();
+
+                mockMvc.perform(loginWithCsrf()
+                                .content("""
+                                                {
+                                                    "email": "testes@secretly.com",
+                                                    "password": "senhaerrada"
+                                                }
+                                                """))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void shouldRejectUnknownEmail() throws Exception {
+                when(userRepository.findByEmail(EMAIL))
+                                .thenReturn(Optional.empty());
+
+                mockMvc.perform(loginWithCsrf()
+                                .content(VALID_REQUEST))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void shouldRejectInvalidData() throws Exception {
+                mockMvc.perform(loginWithCsrf()
+                                .content("""
+                                                {
+                                                    "email": "",
+                                                    "password": ""
+                                                }
+                                                """))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(userRepository);
+        }
+
+        @Test
+        void shouldRejectLoginWithoutCsrfToken() throws Exception {
+                mockMvc.perform(post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(VALID_REQUEST))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(userRepository);
+        }
+
+        @Test
+        void shouldRejectUnauthenticatedCurrentUser() throws Exception {
+                mockMvc.perform(get("/api/auth/me"))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(userRepository);
+        }
+
+        @Test
+        void shouldLogoutAndInvalidateSession() throws Exception {
+                MockHttpSession session = authenticatedSession();
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(session))
+                                .andExpect(status().isOk());
+
+                Cookie csrfCookie = getCsrfCookie(session);
+
+                mockMvc.perform(post("/api/auth/logout")
+                                .session(session)
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue()))
+                                .andExpect(status().isNoContent())
+                                .andExpect(cookie().maxAge("SECRETLY_SESSION", 0));
+
+                assertTrue(session.isInvalid());
+
+                mockMvc.perform(get("/api/auth/me"))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void shouldRejectLogoutWithoutCsrfToken() throws Exception {
+                MockHttpSession session = authenticatedSession();
+
+                mockMvc.perform(post("/api/auth/logout")
+                                .session(session))
+                                .andExpect(status().isForbidden());
+
+                assertFalse(session.isInvalid());
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(session))
+                                .andExpect(status().isOk());
+        }
+
+        @Test
+        void shouldRejectLogoutWithInvalidCsrfToken() throws Exception {
+                MockHttpSession session = authenticatedSession();
+
+                Cookie csrfCookie = getCsrfCookie(session);
+
+                mockMvc.perform(post("/api/auth/logout")
+                                .session(session)
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", "invalid-token"))
+                                .andExpect(status().isForbidden());
+
+                assertFalse(session.isInvalid());
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(session))
+                                .andExpect(status().isOk());
+        }
 }
