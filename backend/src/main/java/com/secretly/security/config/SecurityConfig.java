@@ -42,7 +42,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/register",
                                 "/api/auth/login",
-                                "/api/auth/forgot-password")
+                                "/api/auth/forgot-password",
+                                "/api/auth/reset-password")
                         .permitAll()
 
                         .anyRequest().authenticated())

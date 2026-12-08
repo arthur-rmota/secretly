@@ -14,77 +14,119 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 @Service
 public class PasswordResetService {
+        private final PasswordEncoder passwordEncoder;
+        private static final Duration TOKEN_DURATION = Duration.ofMinutes(30);
 
-    private static final Duration TOKEN_DURATION =
-            Duration.ofMinutes(30);
+        private static final Duration REQUEST_INTERVAL = Duration.ofSeconds(60);
 
-    private static final Duration REQUEST_INTERVAL =
-            Duration.ofSeconds(60);
+        private final UserRepository userRepository;
+        private final PasswordResetTokenRepository tokenRepository;
 
-    private final UserRepository userRepository;
-    private final PasswordResetTokenRepository tokenRepository;
-
-    public PasswordResetService(
-            UserRepository userRepository,
-            PasswordResetTokenRepository tokenRepository
-    ) {
-        this.userRepository = userRepository;
-        this.tokenRepository = tokenRepository;
-    }
-
-    @Transactional
-    public Optional<ResetDelivery> requestPasswordReset(
-            String rawEmail
-    ) {
-        String email = rawEmail.strip().toLowerCase(Locale.ROOT);
-
-        Optional<User> registeredUser =
-                userRepository.findByEmailForUpdate(email);
-
-        if (registeredUser.isEmpty()) {
-            return Optional.empty();
+        public PasswordResetService(
+                        UserRepository userRepository,
+                        PasswordResetTokenRepository tokenRepository,
+                        PasswordEncoder passwordEncoder) {
+                this.userRepository = userRepository;
+                this.tokenRepository = tokenRepository;
+                this.passwordEncoder = passwordEncoder;
         }
 
-        User user = registeredUser.get();
+        @Transactional
+        public Optional<ResetDelivery> requestPasswordReset(
+                        String rawEmail) {
+                String email = rawEmail.strip().toLowerCase(Locale.ROOT);
 
-        Instant now = Instant.now();
+                Optional<User> registeredUser = userRepository.findByEmailForUpdate(email);
 
-        Optional<PasswordResetToken> existingToken =
-                tokenRepository.findByUserId(user.getId());
+                if (registeredUser.isEmpty()) {
+                        return Optional.empty();
+                }
 
-        if (existingToken.isPresent()) {
-            PasswordResetToken previous = existingToken.get();
+                User user = registeredUser.get();
 
-            if (previous.getCreatedAt()
-                    .plus(REQUEST_INTERVAL)
-                    .isAfter(now)) {
+                Instant now = Instant.now();
 
-                return Optional.empty();
-            }
+                Optional<PasswordResetToken> existingToken = tokenRepository.findByUserId(user.getId());
 
-            tokenRepository.delete(previous);
-            tokenRepository.flush();
+                if (existingToken.isPresent()) {
+                        PasswordResetToken previous = existingToken.get();
+
+                        if (previous.getCreatedAt()
+                                        .plus(REQUEST_INTERVAL)
+                                        .isAfter(now)) {
+
+                                return Optional.empty();
+                        }
+
+                        tokenRepository.delete(previous);
+                        tokenRepository.flush();
+                }
+
+                String rawToken = PasswordResetTokenGenerator.generate();
+
+                String tokenHash = PasswordResetTokenGenerator.hash(rawToken);
+
+                PasswordResetToken resetToken = new PasswordResetToken(
+                                user,
+                                tokenHash,
+                                now.plus(TOKEN_DURATION));
+
+                tokenRepository.save(resetToken);
+
+                return Optional.of(
+                                new ResetDelivery(user.getEmail(), rawToken));
         }
 
-        String rawToken = PasswordResetTokenGenerator.generate();
+        public record ResetDelivery(String email, String token) {
+        }
 
-        String tokenHash =
-                PasswordResetTokenGenerator.hash(rawToken);
+        @Transactional
+        public void resetPassword(
+                        String rawToken,
+                        String newPassword) {
+                if (newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "A senha deve ter até 72 bytes.");
+                }
 
-        PasswordResetToken resetToken = new PasswordResetToken(
-                user,
-                tokenHash,
-                now.plus(TOKEN_DURATION)
-        );
+                String tokenHash = PasswordResetTokenGenerator.hash(rawToken);
 
-        tokenRepository.save(resetToken);
+                UUID userId = tokenRepository
+                                .findUserIdByTokenHash(tokenHash)
+                                .orElseThrow(this::invalidToken);
 
-        return Optional.of(
-                new ResetDelivery(user.getEmail(), rawToken)
-        );
-    }
+                User user = userRepository
+                                .findByIdForUpdate(userId)
+                                .orElseThrow(this::invalidToken);
 
-    public record ResetDelivery(String email, String token) {}
+                PasswordResetToken token = tokenRepository
+                                .findByTokenHash(tokenHash)
+                                .orElseThrow(this::invalidToken);
+
+                if (token.isExpired(Instant.now())) {
+                        throw invalidToken();
+                }
+
+                String passwordHash = passwordEncoder.encode(newPassword);
+
+                user.changePassword(passwordHash);
+
+                tokenRepository.delete(token);
+        }
+
+        private ResponseStatusException invalidToken() {
+                return new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Link de recuperação inválido ou expirado.");
+        }
 }

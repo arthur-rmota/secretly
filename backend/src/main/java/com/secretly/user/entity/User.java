@@ -72,4 +72,8 @@ public class User {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }
