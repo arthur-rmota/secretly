@@ -41,6 +41,10 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
+    servlet:
+      multipart:
+        max-file-size: 5MB
+        max-request-size: 6MB
 
 server:
   port: 8080
