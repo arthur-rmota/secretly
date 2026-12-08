@@ -1,15 +1,6 @@
-import {
-  Injectable,
-  inject,
-  signal,
-  computed,
-} from '@angular/core';
-
-import {
-  HttpClient,
-  HttpErrorResponse,
-} from '@angular/common/http';
-
+import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ForgotPasswordRequest } from '../models/auth.model';
 import { Observable, switchMap, tap } from 'rxjs';
 
 import {
@@ -36,39 +27,25 @@ export class AuthService {
 
   readonly currentUser = computed(() => this.state().user);
 
-  readonly isAuthenticated = computed(
-    () => this.status() === 'authenticated',
-  );
+  readonly isAuthenticated = computed(() => this.status() === 'authenticated');
 
   register(request: RegisterRequest): Observable<RegisterResponse> {
     return this.getCsrfToken().pipe(
-      switchMap(() =>
-        this.http.post<RegisterResponse>(
-          `${this.baseUrl}/register`,
-          request,
-        ),
-      ),
+      switchMap(() => this.http.post<RegisterResponse>(`${this.baseUrl}/register`, request)),
     );
   }
 
   login(request: LoginRequest): Observable<void> {
     return this.getCsrfToken().pipe(
-      switchMap(() =>
-        this.http.post<void>(
-          `${this.baseUrl}/login`,
-          request,
-        ),
-      ),
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/login`, request)),
       tap(() => this.resetState()),
     );
   }
 
   getCurrentUser(): Observable<CurrentUserResponse> {
-    return this.http.get<CurrentUserResponse>(
-      `${this.baseUrl}/me`,
-    ).pipe(
+    return this.http.get<CurrentUserResponse>(`${this.baseUrl}/me`).pipe(
       tap({
-        next: user => {
+        next: (user) => {
           this.state.set({
             status: 'authenticated',
             user,
@@ -87,12 +64,7 @@ export class AuthService {
 
   logout(): Observable<void> {
     return this.getCsrfToken().pipe(
-      switchMap(() =>
-        this.http.post<void>(
-          `${this.baseUrl}/logout`,
-          null,
-        ),
-      ),
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/logout`, null)),
       tap({
         next: () => this.clearSession(),
         error: (error: HttpErrorResponse) => {
@@ -120,5 +92,11 @@ export class AuthService {
 
   private getCsrfToken(): Observable<void> {
     return this.http.get<void>(`${this.baseUrl}/csrf`);
+  }
+
+  forgotPassword(request: ForgotPasswordRequest): Observable<void> {
+    return this.getCsrfToken().pipe(
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/forgot-password`, request)),
+    );
   }
 }

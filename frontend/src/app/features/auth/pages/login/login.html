@@ -21,15 +21,11 @@
             formControlName="email"
             placeholder="seu@email.com"
             autocomplete="email"
-            [class.invalid]="form.controls.email.touched &&
-                             form.controls.email.invalid"
+            [class.invalid]="form.controls.email.touched && form.controls.email.invalid"
           />
 
-          @if (form.controls.email.touched &&
-               form.controls.email.invalid) {
-            <span class="field-error">
-              Informe um e-mail válido.
-            </span>
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <span class="field-error"> Informe um e-mail válido. </span>
           }
         </div>
 
@@ -43,38 +39,30 @@
               formControlName="password"
               placeholder="Digite sua senha"
               autocomplete="current-password"
-              [class.invalid]="form.controls.password.touched &&
-                               form.controls.password.invalid"
+              [class.invalid]="form.controls.password.touched && form.controls.password.invalid"
             />
 
-            <button
-              type="button"
-              class="password-toggle"
-              (click)="togglePassword()"
-            >
+            <button type="button" class="password-toggle" (click)="togglePassword()">
               {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
             </button>
           </div>
 
-          @if (form.controls.password.touched &&
-               form.controls.password.invalid) {
-            <span class="field-error">
-              Informe uma senha válida.
-            </span>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="field-error"> Informe uma senha válida. </span>
           }
         </div>
 
+        <div class="forgot-password">
+          <a routerLink="/recuperar-senha">Esqueci minha senha</a>
+        </div>
+        
         @if (errorMessage()) {
           <div class="error-message" role="alert">
             {{ errorMessage() }}
           </div>
         }
 
-        <button
-          type="submit"
-          class="submit-button"
-          [disabled]="loading()"
-        >
+        <button type="submit" class="submit-button" [disabled]="loading()">
           {{ loading() ? 'Entrando...' : 'Entrar' }}
         </button>
       </fieldset>

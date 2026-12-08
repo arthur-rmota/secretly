@@ -32,3 +32,7 @@ export type AuthState =
   | { status: 'unknown'; user: null }
   | { status: 'anonymous'; user: null }
   | { status: 'authenticated'; user: CurrentUserResponse };
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
