@@ -277,4 +277,62 @@ class LoginControllerTest {
 
                 assertTrue(session.isInvalid());
         }
+
+        @Test
+        void shouldRevokePreviousSessionsAfterPasswordChange() throws Exception {
+                MockHttpSession firstSession = authenticatedSession();
+                MockHttpSession secondSession = authenticatedSession();
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(firstSession))
+                                .andExpect(status().isOk());
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(secondSession))
+                                .andExpect(status().isOk());
+
+                User updatedUser = new User(
+                                "Testes",
+                                EMAIL,
+                                passwordEncoder.encode(PASSWORD));
+
+                updatedUser.changePassword(
+                                passwordEncoder.encode("NovaSenha123"));
+
+                when(userRepository.findByEmail(EMAIL))
+                                .thenReturn(Optional.of(updatedUser));
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(firstSession))
+                                .andExpect(status().isUnauthorized());
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(secondSession))
+                                .andExpect(status().isUnauthorized());
+
+                assertTrue(firstSession.isInvalid());
+                assertTrue(secondSession.isInvalid());
+
+                mockMvc.perform(loginWithCsrf()
+                                .content(VALID_REQUEST))
+                                .andExpect(status().isUnauthorized());
+
+                MvcResult result = mockMvc.perform(loginWithCsrf()
+                                .content("""
+                                                {
+                                                    "email": "testes@secretly.com",
+                                                    "password": "NovaSenha123"
+                                                }
+                                                """))
+                                .andExpect(status().isNoContent())
+                                .andReturn();
+
+                MockHttpSession newSession = (MockHttpSession) result.getRequest().getSession(false);
+
+                assertNotNull(newSession);
+
+                mockMvc.perform(get("/api/auth/me")
+                                .session(newSession))
+                                .andExpect(status().isOk());
+        }
 }
