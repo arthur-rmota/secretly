@@ -109,9 +109,24 @@ describe('AuthService', () => {
     request.flush(user);
 
     expect(await result).toEqual(user);
+
+    expect(service.status()).toBe('authenticated');
+    expect(service.currentUser()).toEqual(user);
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   it('should logout after obtaining CSRF token', async () => {
+    const initialResult = firstValueFrom(service.getCurrentUser());
+
+    httpTesting.expectOne('/api/auth/me').flush({
+      id: '123',
+      name: 'Testes',
+      email: 'testes@secretly.com',
+    });
+
+    await initialResult;
+
+    expect(service.isAuthenticated()).toBe(true);
     const result = firstValueFrom(service.logout());
 
     const csrfRequest = httpTesting.expectOne('/api/auth/csrf');
@@ -134,5 +149,62 @@ describe('AuthService', () => {
     });
 
     await result;
+    expect(service.status()).toBe('anonymous');
+    expect(service.currentUser()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('should start with unknown authentication state', () => {
+    expect(service.status()).toBe('unknown');
+    expect(service.currentUser()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('should clear authentication when session expires', async () => {
+    const user = {
+      id: '123',
+      name: 'Testes',
+      email: 'testes@secretly.com',
+    };
+
+    const initialResult = firstValueFrom(service.getCurrentUser());
+
+    httpTesting.expectOne('/api/auth/me').flush(user);
+
+    await initialResult;
+
+    expect(service.isAuthenticated()).toBe(true);
+
+    const result = firstValueFrom(service.getCurrentUser());
+
+    httpTesting.expectOne('/api/auth/me').flush(null, {
+      status: 401,
+      statusText: 'Unauthorized',
+    });
+
+    await expect(result).rejects.toMatchObject({
+      status: 401,
+    });
+
+    expect(service.status()).toBe('anonymous');
+    expect(service.currentUser()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('should keep authentication unknown when server fails', async () => {
+    const result = firstValueFrom(service.getCurrentUser());
+
+    httpTesting.expectOne('/api/auth/me').flush(null, {
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+
+    await expect(result).rejects.toMatchObject({
+      status: 500,
+    });
+
+    expect(service.status()).toBe('unknown');
+    expect(service.currentUser()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
   });
 });

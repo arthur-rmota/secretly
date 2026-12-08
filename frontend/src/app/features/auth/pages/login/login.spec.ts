@@ -123,4 +123,39 @@ describe('Login and route protection', () => {
     component.togglePassword();
     expect(component.showPassword()).toBe(false);
   });
+
+  it('should redirect authenticated user away from register', async () => {
+    authServiceMock.getCurrentUser.mockReturnValue(
+      of({
+        id: '123',
+        name: 'Testes',
+        email: credentials.email,
+      }),
+    );
+
+    await harness.navigateByUrl('/cadastro');
+
+    expect(router.url).toBe('/eventos');
+  });
+
+  it('should redirect authenticated user away from login', async () => {
+    authServiceMock.getCurrentUser.mockReturnValue(
+      of({
+        id: '123',
+        name: 'Testes',
+        email: credentials.email,
+      }),
+    );
+
+    await harness.navigateByUrl('/eventos');
+    await harness.navigateByUrl('/login');
+
+    expect(router.url).toBe('/eventos');
+  });
+
+  it('should redirect anonymous user from root to login', async () => {
+    await harness.navigateByUrl('/');
+
+    expect(router.url).toBe('/login');
+  });
 });
