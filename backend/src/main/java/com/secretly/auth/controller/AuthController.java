@@ -3,7 +3,8 @@ package com.secretly.auth.controller;
 import com.secretly.auth.dto.RegisterRequest;
 import com.secretly.auth.dto.RegisterResponse;
 import com.secretly.auth.service.AuthService;
-
+import com.secretly.auth.dto.CurrentUserResponse;
+import java.security.Principal;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -29,8 +30,12 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterResponse register(
-            @Valid @RequestBody RegisterRequest request
-    ) {
+            @Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @GetMapping("/me")
+    public CurrentUserResponse me(Principal principal) {
+        return authService.getCurrentUser(principal.getName());
     }
 }

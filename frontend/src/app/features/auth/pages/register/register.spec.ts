@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
+import { provideRouter } from '@angular/router';
 import { Register } from './register';
 import { AuthService } from '../../services/auth.service';
 
@@ -30,6 +30,7 @@ describe('Register', () => {
           provide: AuthService,
           useValue: authServiceMock,
         },
+        provideRouter([]),
       ],
     }).compileComponents();
 
@@ -80,17 +81,19 @@ describe('Register', () => {
 
   it('should display duplicated email error', () => {
     authServiceMock.register.mockReturnValue(
-      throwError(() => new HttpErrorResponse({
-        status: 409,
-        statusText: 'Conflict',
-      })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            statusText: 'Conflict',
+          }),
+      ),
     );
 
     component.form.setValue(validRequest);
     component.submit();
 
-    expect(component.fieldErrors()['email'])
-      .toBe('Este e-mail já está cadastrado.');
+    expect(component.fieldErrors()['email']).toBe('Este e-mail já está cadastrado.');
 
     expect(component.success()).toBe(false);
     expect(component.loading()).toBe(false);

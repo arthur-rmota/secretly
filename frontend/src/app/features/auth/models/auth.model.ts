@@ -16,3 +16,14 @@ export interface ApiError {
   detail?: string;
   errors?: Record<string, string>;
 }
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface CurrentUserResponse {
+  id: string;
+  name: string;
+  email: string;
+}

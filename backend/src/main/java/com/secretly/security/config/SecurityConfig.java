@@ -11,17 +11,29 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
-            throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            HttpSessionSecurityContextRepository contextRepository,
+            CookieCsrfTokenRepository csrfTokenRepository
+    ) throws Exception {
 
         http
-            .csrf(csrf -> csrf.spa())
+            .csrf(csrf -> csrf
+                .spa()
+                .csrfTokenRepository(csrfTokenRepository)
+            )
+
+            .securityContext(context -> context
+                .securityContextRepository(contextRepository)
+            )
 
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET,
@@ -30,7 +42,8 @@ public class SecurityConfig {
                 ).permitAll()
 
                 .requestMatchers(HttpMethod.POST,
-                    "/api/auth/register"
+                    "/api/auth/register",
+                    "/api/auth/login"
                 ).permitAll()
 
                 .anyRequest().authenticated()
@@ -39,6 +52,7 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
+            .requestCache(AbstractHttpConfigurer::disable)
 
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(
@@ -52,6 +66,21 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories
-            .createDelegatingPasswordEncoder();
+                .createDelegatingPasswordEncoder();
+    }
+
+    @Bean
+    public HttpSessionSecurityContextRepository securityContextRepository() {
+        HttpSessionSecurityContextRepository repository =
+                new HttpSessionSecurityContextRepository();
+
+        repository.setDisableUrlRewriting(true);
+
+        return repository;
+    }
+
+    @Bean
+    public CookieCsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 }

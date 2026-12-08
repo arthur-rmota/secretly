@@ -11,10 +11,8 @@
 
         <h1>Conta criada!</h1>
 
-        <p>
-          Seu cadastro foi realizado com sucesso.
-          Bem-vindo ao Secretly!
-        </p>
+        <p>Seu cadastro foi realizado com sucesso. Bem-vindo ao Secretly!</p>
+        <a routerLink="/login" class="success-link"> Ir para o login </a>
       </div>
     } @else {
       <header class="register-header">
@@ -22,11 +20,7 @@
         <p>Organize momentos especiais com quem você gosta.</p>
       </header>
 
-      <form
-        [formGroup]="form"
-        (ngSubmit)="submit()"
-        novalidate
-      >
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <fieldset [disabled]="loading()">
           <div class="form-field">
             <label for="name">Nome completo</label>
@@ -81,18 +75,12 @@
                 aria-describedby="password-hint password-error"
               />
 
-              <button
-                type="button"
-                class="password-toggle"
-                (click)="togglePassword()"
-              >
+              <button type="button" class="password-toggle" (click)="togglePassword()">
                 {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
               </button>
             </div>
 
-            <small id="password-hint" class="field-hint">
-              Utilize pelo menos 8 caracteres.
-            </small>
+            <small id="password-hint" class="field-hint"> Utilize pelo menos 8 caracteres. </small>
 
             <span id="password-error" class="field-error">
               {{ getFieldError('password') }}
@@ -105,15 +93,15 @@
             </div>
           }
 
-          <button
-            class="submit-button"
-            type="submit"
-            [disabled]="loading()"
-          >
+          <button class="submit-button" type="submit" [disabled]="loading()">
             {{ loading() ? 'Criando conta...' : 'Criar minha conta' }}
           </button>
         </fieldset>
       </form>
+      <footer class="auth-footer">
+        Já possui uma conta?
+        <a routerLink="/login">Entrar</a>
+      </footer>
     }
   </section>
 </main>
