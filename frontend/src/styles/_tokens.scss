@@ -1,22 +1,32 @@
 :root {
   // Brand
-  --color-primary: #6200cc;
-  --color-primary-hover: #5000ab;
-  --color-primary-light: #ede0fc;
-  --color-accent: #ffb82e;
+  --color-primary: #b52c3f;
+  --color-primary-hover: #962033;
+  --color-primary-light: #fbe6e8;
   --color-on-primary: #ffffff;
 
+  --color-secondary: #174b3b;
+  --color-secondary-hover: #10382c;
+  --color-secondary-light: #e4efe6;
+
+  --color-accent: #e9af3c;
+  --color-accent-light: #f9edd0;
+  --color-on-accent: #382a10;
+
   // Neutral
-  --color-background: #f7f2fc;
-  --color-surface: #ffffff;
-  --color-text: #190d38;
-  --color-text-secondary: #514b63;
-  --color-border: #e6ddf0;
+  --color-background: #faf6ef;
+  --color-surface: #fffdfa;
+  --color-text: #252c27;
+  --color-text-secondary: #62685e;
+  --color-border: #e5ded3;
 
   // Feedback
-  --color-success: #15803d;
-  --color-error: #dc2626;
-  --color-warning: #b45309;
+  --color-success: #23734a;
+  --color-success-light: #e4f3e8;
+  --color-error: #b91c1c;
+  --color-error-light: #fef2f2;
+  --color-warning: #92621b;
+  --color-warning-light: #f9edd0;
 
   // Typography
   --font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -54,9 +64,9 @@
   --radius-full: 9999px;
 
   // Shadows
-  --shadow-sm: 0 2px 4px rgb(25 13 56 / 5%);
-  --shadow-md: 0 4px 16px rgb(25 13 56 / 8%);
-  --shadow-lg: 0 8px 32px rgb(25 13 56 / 12%);
+  --shadow-sm: 0 2px 4px rgb(37 44 39 / 4%);
+  --shadow-md: 0 4px 16px rgb(37 44 39 / 7%);
+  --shadow-lg: 0 8px 32px rgb(37 44 39 / 10%);
 
   // Layout
   --container-max-width: 1280px;
