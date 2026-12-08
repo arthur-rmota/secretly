@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.core.userdetails.User;
+import com.secretly.security.principal.HostPrincipal;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,32 +15,26 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Configuration
 public class AuthenticationConfig {
 
-    @Bean
-    public UserDetailsService userDetailsService(
-            UserRepository userRepository
-    ) {
-        return email -> userRepository.findByEmail(email)
-                .map(user -> User.builder()
-                        .username(user.getEmail())
-                        .password(user.getPasswordHash())
-                        .roles("HOST")
-                        .build())
-                .orElseThrow(() ->
-                        new UsernameNotFoundException(
-                                "Credenciais inválidas."
-                        ));
-    }
+        @Bean
+        public UserDetailsService userDetailsService(
+                        UserRepository userRepository) {
+                return email -> userRepository.findByEmail(email)
+                                .map(user -> new HostPrincipal(
+                                                user.getEmail(),
+                                                user.getPasswordHash(),
+                                                user.getSessionVersion()))
+                                .orElseThrow(() -> new UsernameNotFoundException(
+                                                "Credenciais inválidas."));
+        }
 
-    @Bean
-    public AuthenticationManager authenticationManager(
-            UserDetailsService userDetailsService,
-            PasswordEncoder passwordEncoder
-    ) {
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider(userDetailsService);
+        @Bean
+        public AuthenticationManager authenticationManager(
+                        UserDetailsService userDetailsService,
+                        PasswordEncoder passwordEncoder) {
+                DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
 
-        provider.setPasswordEncoder(passwordEncoder);
+                provider.setPasswordEncoder(passwordEncoder);
 
-        return new ProviderManager(provider);
-    }
+                return new ProviderManager(provider);
+        }
 }

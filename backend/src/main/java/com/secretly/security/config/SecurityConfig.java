@@ -14,76 +14,83 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import com.secretly.security.filter.SessionVersionFilter;
+import com.secretly.user.repository.UserRepository;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            HttpSessionSecurityContextRepository contextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
+        @Bean
+        public SecurityFilterChain securityFilterChain(
+                        HttpSecurity http,
+                        HttpSessionSecurityContextRepository contextRepository,
+                        CookieCsrfTokenRepository csrfTokenRepository,
+                        UserRepository userRepository) throws Exception {
 
-        http
-                .csrf(csrf -> csrf
-                        .spa()
-                        .csrfTokenRepository(csrfTokenRepository))
+                http
+                                .csrf(csrf -> csrf
+                                                .spa()
+                                                .csrfTokenRepository(csrfTokenRepository))
 
-                .securityContext(context -> context
-                        .securityContextRepository(contextRepository))
+                                .securityContext(context -> context
+                                                .securityContextRepository(contextRepository))
 
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/health",
-                                "/api/auth/csrf")
-                        .permitAll()
+                                .addFilterBefore(
+                                                new SessionVersionFilter(userRepository),
+                                                AnonymousAuthenticationFilter.class)
+                                .authorizeHttpRequests(auth -> auth
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/health",
+                                                                "/api/auth/csrf")
+                                                .permitAll()
 
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/auth/register",
-                                "/api/auth/login",
-                                "/api/auth/forgot-password",
-                                "/api/auth/reset-password")
-                        .permitAll()
+                                                .requestMatchers(HttpMethod.POST,
+                                                                "/api/auth/register",
+                                                                "/api/auth/login",
+                                                                "/api/auth/forgot-password",
+                                                                "/api/auth/reset-password")
+                                                .permitAll()
 
-                        .anyRequest().authenticated())
-                                
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(logout -> logout
-                        .logoutUrl("/api/auth/logout")
-                        .invalidateHttpSession(true)
-                        .clearAuthentication(true)
-                        .deleteCookies("SECRETLY_SESSION")
-                        .logoutSuccessHandler(
-                                new HttpStatusReturningLogoutSuccessHandler(
-                                        HttpStatus.NO_CONTENT)))
-                .requestCache(AbstractHttpConfigurer::disable)
+                                                .anyRequest().authenticated())
 
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                                .formLogin(AbstractHttpConfigurer::disable)
+                                .httpBasic(AbstractHttpConfigurer::disable)
+                                .logout(logout -> logout
+                                                .logoutUrl("/api/auth/logout")
+                                                .invalidateHttpSession(true)
+                                                .clearAuthentication(true)
+                                                .deleteCookies("SECRETLY_SESSION")
+                                                .logoutSuccessHandler(
+                                                                new HttpStatusReturningLogoutSuccessHandler(
+                                                                                HttpStatus.NO_CONTENT)))
+                                .requestCache(AbstractHttpConfigurer::disable)
 
-        return http.build();
-    }
+                                .exceptionHandling(exceptions -> exceptions
+                                                .authenticationEntryPoint(
+                                                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories
-                .createDelegatingPasswordEncoder();
-    }
+                return http.build();
+        }
 
-    @Bean
-    public HttpSessionSecurityContextRepository securityContextRepository() {
-        HttpSessionSecurityContextRepository repository = new HttpSessionSecurityContextRepository();
+        @Bean
+        public PasswordEncoder passwordEncoder() {
+                return PasswordEncoderFactories
+                                .createDelegatingPasswordEncoder();
+        }
 
-        repository.setDisableUrlRewriting(true);
+        @Bean
+        public HttpSessionSecurityContextRepository securityContextRepository() {
+                HttpSessionSecurityContextRepository repository = new HttpSessionSecurityContextRepository();
 
-        return repository;
-    }
+                repository.setDisableUrlRewriting(true);
 
-    @Bean
-    public CookieCsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
-    }
+                return repository;
+        }
+
+        @Bean
+        public CookieCsrfTokenRepository csrfTokenRepository() {
+                return CookieCsrfTokenRepository.withHttpOnlyFalse();
+        }
 }

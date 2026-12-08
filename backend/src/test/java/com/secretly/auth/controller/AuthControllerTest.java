@@ -4,6 +4,9 @@ import com.secretly.auth.dto.RegisterRequest;
 import com.secretly.auth.dto.RegisterResponse;
 import com.secretly.auth.service.AuthService;
 import com.secretly.security.config.SecurityConfig;
+import com.secretly.user.repository.UserRepository;
+
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,24 +16,38 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import jakarta.servlet.http.Cookie;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 class AuthControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AuthService authService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    private static final String VALID_REQUEST = """
+            {
+                "name": "Arthur",
+                "email": "arthur@example.com",
+                "password": "Segredo8"
+            }
+            """;
 
     private MockHttpServletRequestBuilder registerWithCsrf()
             throws Exception {
@@ -47,20 +64,6 @@ class AuthControllerTest {
                 .cookie(csrfCookie)
                 .header("X-XSRF-TOKEN", csrfCookie.getValue());
     }
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockitoBean
-    private AuthService authService;
-
-    private static final String VALID_REQUEST = """
-            {
-                "name": "Arthur",
-                "email": "arthur@example.com",
-                "password": "Segredo8"
-            }
-            """;
 
     @Test
     void shouldRegisterUser() throws Exception {

@@ -75,5 +75,13 @@ public class User {
 
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
+        this.sessionVersion++;
+    }
+
+    @Column(name = "session_version", nullable = false)
+    private long sessionVersion = 0;
+
+    public long getSessionVersion() {
+        return sessionVersion;
     }
 }
