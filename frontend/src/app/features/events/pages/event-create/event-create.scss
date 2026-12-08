@@ -351,7 +351,7 @@ form {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--color-primary-light), #e4cff8);
+  background: var(--color-secondary-light);
 
   img {
     display: block;
@@ -528,6 +528,93 @@ form {
   background: var(--color-error-light);
 }
 
-.feedback-message {
-  background: var(--color-success-light);
+.creation-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 32px 8px;
+  text-align: center;
+
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    font-weight: var(--font-weight-extrabold);
+  }
+
+  > p {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  .primary-button {
+    width: 100%;
+    margin-top: 8px;
+  }
+}
+
+.success-decoration {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-light);
+  color: var(--color-secondary);
+}
+
+.success-label {
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.created-event-card {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 24px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+
+  h2 {
+    font-size: var(--font-size-lg);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.event-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+@media (min-width: 600px) {
+  .creation-success {
+    padding: 64px 0;
+
+    h1 {
+      font-size: var(--font-size-2xl);
+    }
+  }
 }

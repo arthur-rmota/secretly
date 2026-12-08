@@ -1,5 +1,10 @@
 import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { finalize } from 'rxjs';
 
+import { EventService } from '../../services/event.service';
+
+import { CreateEventRequest, CreateEventResponse } from '../../models/event.model';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -25,7 +30,6 @@ export class EventCreate implements OnDestroy {
   readonly coverPreview = signal<string | null>(null);
   readonly coverError = signal('');
   readonly errorMessage = signal('');
-  readonly feedback = signal('');
 
   readonly today = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Sao_Paulo',
@@ -34,6 +38,32 @@ export class EventCreate implements OnDestroy {
     day: '2-digit',
   }).format(new Date());
 
+  private handleCreationError(error: HttpErrorResponse): void {
+    switch (error.status) {
+      case 400:
+        this.errorMessage.set(error.error?.detail || 'Confira as informações do evento.');
+        break;
+
+      case 401:
+        this.errorMessage.set('Sua sessão expirou. Entre novamente na sua conta.');
+        break;
+
+      case 403:
+        this.errorMessage.set('Não foi possível autorizar a solicitação. Tente novamente.');
+        break;
+
+      case 413:
+        this.errorMessage.set('A imagem selecionada excede o tamanho permitido.');
+        break;
+
+      case 503:
+        this.errorMessage.set('O armazenamento de imagens está indisponível. Tente novamente.');
+        break;
+
+      default:
+        this.errorMessage.set('Não foi possível criar o evento. Tente novamente.');
+    }
+  }
   readonly form = this.fb.group(
     {
       name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
@@ -143,18 +173,58 @@ export class EventCreate implements OnDestroy {
   }
 
   submit(): void {
-    this.errorMessage.set('');
-    this.feedback.set('');
+    if (this.submitting() || this.createdEvent()) {
+      return;
+    }
 
+    this.errorMessage.set('');
     this.form.markAllAsTouched();
 
     if (this.form.invalid || this.coverError()) {
       this.errorMessage.set('Confira os campos antes de continuar.');
+
       return;
     }
 
-    // Temporário: integração com a API no próximo commit.
-    this.feedback.set('Formulário validado com sucesso.');
+    const values = this.form.getRawValue();
+
+    if (!values.budgetMode) {
+      return;
+    }
+
+    const request: CreateEventRequest = {
+      name: values.name.trim(),
+      description: values.description.trim() || null,
+      exchangeDate: values.exchangeDate || null,
+      budgetMode: values.budgetMode,
+      budgetMin: this.showMinimum ? values.budgetMin : null,
+      budgetMax: this.showMaximum ? values.budgetMax : null,
+    };
+
+    this.submitting.set(true);
+    this.form.disable();
+
+    this.eventService
+      .create(request, this.cover())
+      .pipe(
+        finalize(() => {
+          this.submitting.set(false);
+
+          if (!this.createdEvent()) {
+            this.form.enable();
+          }
+        }),
+      )
+      .subscribe({
+        next: (event) => {
+          this.createdEvent.set(event);
+          this.removeCover();
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.handleCreationError(error);
+        },
+      });
   }
 
   ngOnDestroy(): void {
@@ -179,11 +249,10 @@ export class EventCreate implements OnDestroy {
       return 'Data da troca não definida';
     }
 
-    const date = new Date(`${value}T00:00:00`);
-
+    const date = new Date(`${value}T00:00:00Z`);
     return new Intl.DateTimeFormat('pt-BR', {
       dateStyle: 'long',
-      timeZone: 'America/Sao_Paulo',
+      timeZone: 'UTC',
     }).format(date);
   }
 
@@ -224,4 +293,10 @@ export class EventCreate implements OnDestroy {
   toggleMobilePreview(): void {
     this.mobilePreviewOpen.update((value) => !value);
   }
+
+  private readonly eventService = inject(EventService);
+
+  readonly submitting = signal(false);
+
+  readonly createdEvent = signal<CreateEventResponse | null>(null);
 }
