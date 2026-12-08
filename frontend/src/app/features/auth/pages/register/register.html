@@ -1,0 +1,119 @@
+<main class="register-page">
+  <section class="register-card">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">🎁</span>
+      <span>Secretly</span>
+    </div>
+
+    @if (success()) {
+      <div class="success-state" role="status">
+        <span class="success-icon" aria-hidden="true">✓</span>
+
+        <h1>Conta criada!</h1>
+
+        <p>
+          Seu cadastro foi realizado com sucesso.
+          Bem-vindo ao Secretly!
+        </p>
+      </div>
+    } @else {
+      <header class="register-header">
+        <h1>Crie sua conta</h1>
+        <p>Organize momentos especiais com quem você gosta.</p>
+      </header>
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
+        <fieldset [disabled]="loading()">
+          <div class="form-field">
+            <label for="name">Nome completo</label>
+
+            <input
+              id="name"
+              type="text"
+              formControlName="name"
+              placeholder="Seu nome"
+              autocomplete="name"
+              [class.invalid]="getFieldError('name')"
+              [attr.aria-invalid]="!!getFieldError('name')"
+              aria-describedby="name-error"
+            />
+
+            <span id="name-error" class="field-error">
+              {{ getFieldError('name') }}
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label for="email">E-mail</label>
+
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              placeholder="seu@email.com"
+              autocomplete="email"
+              [class.invalid]="getFieldError('email')"
+              [attr.aria-invalid]="!!getFieldError('email')"
+              aria-describedby="email-error"
+            />
+
+            <span id="email-error" class="field-error">
+              {{ getFieldError('email') }}
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label for="password">Senha</label>
+
+            <div class="password-wrapper">
+              <input
+                id="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                placeholder="Crie uma senha segura"
+                autocomplete="new-password"
+                [class.invalid]="getFieldError('password')"
+                [attr.aria-invalid]="!!getFieldError('password')"
+                aria-describedby="password-hint password-error"
+              />
+
+              <button
+                type="button"
+                class="password-toggle"
+                (click)="togglePassword()"
+              >
+                {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+
+            <small id="password-hint" class="field-hint">
+              Utilize pelo menos 8 caracteres.
+            </small>
+
+            <span id="password-error" class="field-error">
+              {{ getFieldError('password') }}
+            </span>
+          </div>
+
+          @if (errorMessage()) {
+            <div class="error-message" role="alert">
+              {{ errorMessage() }}
+            </div>
+          }
+
+          <button
+            class="submit-button"
+            type="submit"
+            [disabled]="loading()"
+          >
+            {{ loading() ? 'Criando conta...' : 'Criar minha conta' }}
+          </button>
+        </fieldset>
+      </form>
+    }
+  </section>
+</main>
