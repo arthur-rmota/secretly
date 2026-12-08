@@ -1,24 +1,48 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
+
+import { AuthService } from '../../../auth/services/auth.service';
 
 @Component({
   selector: 'app-event-list',
-  template: `
-    <main>
-      <h1>Meus eventos</h1>
-      <p>Bem-vindo ao Secretly!</p>
-    </main>
-  `,
-  styles: `
-    main {
-      max-width: var(--container-max-width);
-      margin: 0 auto;
-      padding: var(--spacing-xl);
-    }
-
-    p {
-      color: var(--color-text-secondary);
-      margin-top: var(--spacing-sm);
-    }
-  `,
+  templateUrl: './event-list.html',
+  styleUrl: './event-list.scss',
 })
-export class EventList {}
+export class EventList {
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly loggingOut = signal(false);
+  readonly errorMessage = signal('');
+
+  logout(): void {
+    if (this.loggingOut()) return;
+
+    this.errorMessage.set('');
+    this.loggingOut.set(true);
+
+    this.authService.logout()
+      .pipe(finalize(() => this.loggingOut.set(false)))
+      .subscribe({
+        next: () => this.redirectToLogin(),
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.redirectToLogin();
+            return;
+          }
+
+          this.errorMessage.set(
+            'Não foi possível sair. Tente novamente.',
+          );
+        },
+      });
+  }
+
+  private redirectToLogin(): void {
+    void this.router.navigateByUrl('/login', {
+      replaceUrl: true,
+    });
+  }
+}

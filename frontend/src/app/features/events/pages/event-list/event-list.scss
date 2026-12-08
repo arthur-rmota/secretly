@@ -1,0 +1,44 @@
+.events-page {
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+  padding: var(--spacing-xl, 24px);
+}
+
+.events-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+
+  p {
+    color: var(--color-text-secondary);
+    margin-top: 8px;
+  }
+}
+
+.logout-button {
+  padding: 10px 20px;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-primary);
+    color: white;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.error-message {
+  margin-top: 16px;
+  color: var(--color-error, #b91c1c);
+}

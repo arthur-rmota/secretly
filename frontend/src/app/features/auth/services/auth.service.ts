@@ -18,33 +18,27 @@ export class AuthService {
 
   register(request: RegisterRequest): Observable<RegisterResponse> {
     return this.getCsrfToken().pipe(
-      switchMap(() =>
-        this.http.post<RegisterResponse>(
-          `${this.baseUrl}/register`,
-          request,
-        ),
-      ),
+      switchMap(() => this.http.post<RegisterResponse>(`${this.baseUrl}/register`, request)),
     );
   }
 
   login(request: LoginRequest): Observable<void> {
     return this.getCsrfToken().pipe(
-      switchMap(() =>
-        this.http.post<void>(
-          `${this.baseUrl}/login`,
-          request,
-        ),
-      ),
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/login`, request)),
     );
   }
 
   getCurrentUser(): Observable<CurrentUserResponse> {
-    return this.http.get<CurrentUserResponse>(
-      `${this.baseUrl}/me`,
-    );
+    return this.http.get<CurrentUserResponse>(`${this.baseUrl}/me`);
   }
 
   private getCsrfToken(): Observable<void> {
     return this.http.get<void>(`${this.baseUrl}/csrf`);
+  }
+
+  logout(): Observable<void> {
+    return this.getCsrfToken().pipe(
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/logout`, null)),
+    );
   }
 }

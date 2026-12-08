@@ -1,0 +1,23 @@
+<main class="events-page">
+  <header class="events-header">
+    <div>
+      <h1>Meus eventos</h1>
+      <p>Bem-vindo ao Secretly!</p>
+    </div>
+
+    <button
+      type="button"
+      class="logout-button"
+      [disabled]="loggingOut()"
+      (click)="logout()"
+    >
+      {{ loggingOut() ? 'Saindo...' : 'Sair' }}
+    </button>
+  </header>
+
+  @if (errorMessage()) {
+    <p class="error-message" role="alert">
+      {{ errorMessage() }}
+    </p>
+  }
+</main>
