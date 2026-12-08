@@ -1,0 +1,234 @@
+package com.secretly.event.controller;
+
+import com.secretly.auth.controller.AuthController;
+import com.secretly.auth.service.AuthService;
+import com.secretly.event.dto.CreateEventRequest;
+import com.secretly.event.dto.CreateEventResponse;
+import com.secretly.event.enums.BudgetMode;
+import com.secretly.event.enums.EventStatus;
+import com.secretly.event.service.EventService;
+import com.secretly.security.config.SecurityConfig;
+import com.secretly.user.repository.UserRepository;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest({
+        EventController.class,
+        AuthController.class
+})
+@Import(SecurityConfig.class)
+@WithMockUser(
+        username = "testes@secretly.com",
+        roles = "HOST"
+)
+class EventControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private EventService eventService;
+
+    @MockitoBean
+    private AuthService authService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    private static final String EMAIL = "testes@secretly.com";
+
+    private static final String VALID_REQUEST = """
+            {
+                "name": "Amigo Secreto",
+                "description": "Confraternização",
+                "budgetMode": "RANGE",
+                "budgetMin": 50.00,
+                "budgetMax": 100.00
+            }
+            """;
+
+    private MockHttpServletRequestBuilder createWithCsrf()
+            throws Exception {
+
+        Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isNoContent())
+                .andReturn()
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
+
+        assertNotNull(csrfCookie);
+
+        return post("/api/events")
+                .cookie(csrfCookie)
+                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                .contentType(MediaType.APPLICATION_JSON);
+    }
+
+    @Test
+    void shouldCreateEvent() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        UUID participantId = UUID.randomUUID();
+
+        when(eventService.create(
+                eq(EMAIL),
+                any(CreateEventRequest.class)
+        )).thenReturn(new CreateEventResponse(
+                eventId,
+                "Amigo Secreto",
+                "Confraternização",
+                null,
+                BudgetMode.RANGE,
+                new BigDecimal("50.00"),
+                new BigDecimal("100.00"),
+                EventStatus.OPEN,
+                participantId,
+                Instant.now()
+        ));
+
+        mockMvc.perform(createWithCsrf()
+                .content(VALID_REQUEST))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id")
+                        .value(eventId.toString()))
+                .andExpect(jsonPath("$.name")
+                        .value("Amigo Secreto"))
+                .andExpect(jsonPath("$.status")
+                        .value("OPEN"))
+                .andExpect(jsonPath("$.budgetMode")
+                        .value("RANGE"))
+                .andExpect(jsonPath("$.hostParticipantId")
+                        .value(participantId.toString()))
+                .andExpect(jsonPath("$.passwordHash")
+                        .doesNotExist());
+
+        verify(eventService).create(
+                eq(EMAIL),
+                any(CreateEventRequest.class)
+        );
+    }
+
+    @Test
+    @WithAnonymousUser
+    void shouldRejectUnauthenticatedRequest() throws Exception {
+        mockMvc.perform(createWithCsrf()
+                .content(VALID_REQUEST))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldRejectRequestWithoutCsrf() throws Exception {
+        mockMvc.perform(post("/api/events")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(VALID_REQUEST))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldRejectBlankName() throws Exception {
+        mockMvc.perform(createWithCsrf()
+                .content("""
+                        {
+                            "name": " ",
+                            "budgetMode": "NONE"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldRejectMissingBudgetMode() throws Exception {
+        mockMvc.perform(createWithCsrf()
+                .content("""
+                        {
+                            "name": "Amigo Secreto"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.budgetMode").exists());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldRejectNegativeBudget() throws Exception {
+        mockMvc.perform(createWithCsrf()
+                .content("""
+                        {
+                            "name": "Amigo Secreto",
+                            "budgetMode": "MINIMUM",
+                            "budgetMin": -10.00
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldRejectInvalidBudgetPrecision() throws Exception {
+        mockMvc.perform(createWithCsrf()
+                .content("""
+                        {
+                            "name": "Amigo Secreto",
+                            "budgetMode": "MINIMUM",
+                            "budgetMin": 10.123
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenBusinessRuleFails()
+            throws Exception {
+
+        when(eventService.create(
+                eq(EMAIL),
+                any(CreateEventRequest.class)
+        )).thenThrow(new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "O valor máximo não pode ser inferior ao mínimo."
+        ));
+
+        mockMvc.perform(createWithCsrf()
+                .content("""
+                        {
+                            "name": "Amigo Secreto",
+                            "budgetMode": "RANGE",
+                            "budgetMin": 100.00,
+                            "budgetMax": 50.00
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
+    }
+}
