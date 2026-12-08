@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ForgotPasswordRequest } from '../models/auth.model';
 import { Observable, switchMap, tap } from 'rxjs';
+import { ResetPasswordRequest } from '../models/auth.model';
 
 import {
   RegisterRequest,
@@ -97,6 +98,13 @@ export class AuthService {
   forgotPassword(request: ForgotPasswordRequest): Observable<void> {
     return this.getCsrfToken().pipe(
       switchMap(() => this.http.post<void>(`${this.baseUrl}/forgot-password`, request)),
+    );
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.getCsrfToken().pipe(
+      switchMap(() => this.http.post<void>(`${this.baseUrl}/reset-password`, request)),
+      tap(() => this.resetState()),
     );
   }
 }

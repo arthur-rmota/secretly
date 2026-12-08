@@ -33,4 +33,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/pages/forgot-password/forgot-password').then((m) => m.ForgotPassword),
   },
+  {
+    path: 'redefinir-senha',
+    title: 'Redefinir senha | Secretly',
+    loadComponent: () =>
+      import('./features/auth/pages/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
 ];
