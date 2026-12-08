@@ -33,6 +33,23 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+  storage:
+    image: chrislusf/seaweedfs:4.48
+    container_name: secretly-storage
+    restart: unless-stopped
 
+    command: ["mini", "-dir=/data"]
+
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY}
+      S3_BUCKET: ${STORAGE_BUCKET}
+
+    ports:
+      - "127.0.0.1:${STORAGE_PORT}:8333"
+
+    volumes:
+      - storage_data:/data
 volumes:
   postgres_data:
+  storage_data:
