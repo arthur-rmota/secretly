@@ -247,4 +247,34 @@ class LoginControllerTest {
                                 .session(session))
                                 .andExpect(status().isOk());
         }
+
+        @Test
+        void shouldRestoreAuthenticationFromExistingSession() throws Exception {
+                MockHttpSession session = authenticatedSession();
+
+                for (int i = 0; i < 2; i++) {
+                        mockMvc.perform(get("/api/auth/me")
+                                        .session(session))
+                                        .andExpect(status().isOk())
+                                        .andExpect(jsonPath("$.name").value("Testes"))
+                                        .andExpect(jsonPath("$.email").value(EMAIL));
+                }
+
+                assertFalse(session.isInvalid());
+        }
+
+        @Test
+        void shouldRejectInvalidatedSessionCookie() throws Exception {
+                MockHttpSession session = authenticatedSession();
+
+                String sessionId = session.getId();
+
+                session.invalidate();
+
+                mockMvc.perform(get("/api/auth/me")
+                                .cookie(new Cookie("SECRETLY_SESSION", sessionId)))
+                                .andExpect(status().isUnauthorized());
+
+                assertTrue(session.isInvalid());
+        }
 }
