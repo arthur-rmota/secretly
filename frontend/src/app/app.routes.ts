@@ -39,4 +39,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/pages/reset-password/reset-password').then((m) => m.ResetPassword),
   },
+  {
+    path: 'eventos/novo',
+    title: 'Criar evento | Secretly',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/events/pages/event-create/event-create').then((m) => m.EventCreate),
+  },
 ];

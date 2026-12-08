@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../auth/services/auth.service';
@@ -8,6 +8,7 @@ import { AuthService } from '../../../auth/services/auth.service';
 @Component({
   selector: 'app-event-list',
   templateUrl: './event-list.html',
+  imports: [RouterLink],
   styleUrl: './event-list.scss',
 })
 export class EventList {
@@ -16,7 +17,7 @@ export class EventList {
   readonly loggingOut = signal(false);
   readonly errorMessage = signal('');
   readonly currentUser = this.authService.currentUser;
-  
+
   logout(): void {
     if (this.loggingOut()) return;
 

@@ -15,6 +15,9 @@
       {{ loggingOut() ? 'Saindo...' : 'Sair' }}
     </button>
   </header>
+  <div class="events-actions">
+    <a routerLink="/eventos/novo" class="create-button"> + Criar evento </a>
+  </div>
 
   @if (errorMessage()) {
     <p class="error-message" role="alert">
