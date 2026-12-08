@@ -1,0 +1,171 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { firstValueFrom } from 'rxjs';
+
+import { EventService } from './event.service';
+
+import {
+  CreateEventRequest,
+  CreateEventResponse,
+} from '../models/event.model';
+
+describe('EventService', () => {
+  let service: EventService;
+  let httpTesting: HttpTestingController;
+
+  const request: CreateEventRequest = {
+    name: 'Amigo secreto da família',
+    description: null,
+    exchangeDate: null,
+    budgetMode: 'NONE',
+    budgetMin: null,
+    budgetMax: null,
+  };
+
+  const response: CreateEventResponse = {
+    ...request,
+    id: 'event-123',
+    status: 'OPEN',
+    hostParticipantId: 'participant-123',
+    createdAt: '2026-12-08T12:00:00Z',
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting()],
+    });
+
+    service = TestBed.inject(EventService);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  function completeCsrfRequest(): void {
+    const csrfRequest = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrfRequest.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/events');
+
+    csrfRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+  }
+
+  it('should create event without cover', async () => {
+    const result = firstValueFrom(service.create(request));
+
+    completeCsrfRequest();
+
+    const eventRequest = httpTesting.expectOne('/api/events');
+
+    expect(eventRequest.request.method).toBe('POST');
+    expect(eventRequest.request.body).toEqual(request);
+
+    eventRequest.flush(response, {
+      status: 201,
+      statusText: 'Created',
+    });
+
+    expect(await result).toEqual(response);
+  });
+
+  it('should create event with cover using multipart', async () => {
+    const cover = new File(
+      ['image-content'],
+      'cover.png',
+      { type: 'image/png' },
+    );
+
+    const result = firstValueFrom(
+      service.create(request, cover),
+    );
+
+    completeCsrfRequest();
+
+    const eventRequest = httpTesting.expectOne('/api/events');
+
+    expect(eventRequest.request.method).toBe('POST');
+    expect(eventRequest.request.body).toBeInstanceOf(FormData);
+
+    const body = eventRequest.request.body as FormData;
+
+    const eventPart = body.get('event') as Blob;
+    const coverPart = body.get('cover') as File;
+
+    expect(eventPart.type).toBe('application/json');
+
+    const eventJson = await new Promise<string>(
+      (resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+
+        reader.readAsText(eventPart);
+      },
+    );
+
+    expect(JSON.parse(eventJson)).toEqual(request);
+
+    expect(coverPart.name).toBe('cover.png');
+    expect(coverPart.type).toBe('image/png');
+    expect(coverPart.size).toBe(cover.size);
+
+    expect(
+      eventRequest.request.headers.has('Content-Type'),
+    ).toBe(false);
+
+    eventRequest.flush(response, {
+      status: 201,
+      statusText: 'Created',
+    });
+
+    expect(await result).toEqual(response);
+  });
+
+  it('should propagate creation errors', async () => {
+    const result = firstValueFrom(service.create(request));
+
+    completeCsrfRequest();
+
+    httpTesting.expectOne('/api/events').flush(
+      { detail: 'Evento inválido.' },
+      {
+        status: 400,
+        statusText: 'Bad Request',
+      },
+    );
+
+    await expect(result).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('should not create event when CSRF request fails', async () => {
+    const result = firstValueFrom(service.create(request));
+
+    httpTesting.expectOne('/api/auth/csrf').flush(null, {
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+
+    httpTesting.expectNone('/api/events');
+
+    await expect(result).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
+  it('should return protected cover URL', () => {
+    expect(service.getCoverUrl('event-123'))
+      .toBe('/api/events/event-123/cover');
+  });
+});

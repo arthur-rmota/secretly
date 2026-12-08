@@ -229,16 +229,27 @@
                 type="file"
                 accept="image/jpeg,image/png"
                 hidden
+                [disabled]="submitting()"
                 (change)="selectCover($event)"
               />
 
               <div class="cover-actions">
-                <button type="button" class="secondary-button" (click)="coverInput.click()">
+                <button
+                  type="button"
+                  class="secondary-button"
+                  [disabled]="submitting()"
+                  (click)="coverInput.click()"
+                >
                   {{ cover() ? 'Alterar imagem' : 'Selecionar imagem' }}
                 </button>
 
                 @if (cover() || coverError()) {
-                  <button type="button" class="ghost-danger-button" (click)="removeCover()">
+                  <button
+                    type="button"
+                    class="ghost-danger-button"
+                    [disabled]="submitting()"
+                    (click)="removeCover()"
+                  >
                     Remover
                   </button>
                 }

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { signal } from '@angular/core';
@@ -28,16 +28,17 @@ describe('EventList', () => {
     await TestBed.configureTestingModule({
       imports: [EventList],
       providers: [
+        provideRouter([]),
         {
           provide: AuthService,
           useValue: authServiceMock,
         },
-        {
-          provide: Router,
-          useValue: routerMock,
-        },
       ],
     }).compileComponents();
+
+    const router = TestBed.inject(Router);
+
+    vi.spyOn(router, 'navigateByUrl').mockImplementation(routerMock.navigateByUrl);
 
     fixture = TestBed.createComponent(EventList);
     component = fixture.componentInstance;
