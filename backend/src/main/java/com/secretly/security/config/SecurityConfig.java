@@ -1,5 +1,6 @@
 package com.secretly.security.config;
 
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -22,43 +23,44 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             HttpSessionSecurityContextRepository contextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository
-    ) throws Exception {
+            CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
 
         http
-            .csrf(csrf -> csrf
-                .spa()
-                .csrfTokenRepository(csrfTokenRepository)
-            )
+                .csrf(csrf -> csrf
+                        .spa()
+                        .csrfTokenRepository(csrfTokenRepository))
 
-            .securityContext(context -> context
-                .securityContextRepository(contextRepository)
-            )
+                .securityContext(context -> context
+                        .securityContextRepository(contextRepository))
 
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET,
-                    "/api/health",
-                    "/api/auth/csrf"
-                ).permitAll()
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/health",
+                                "/api/auth/csrf")
+                        .permitAll()
 
-                .requestMatchers(HttpMethod.POST,
-                    "/api/auth/register",
-                    "/api/auth/login"
-                ).permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/register",
+                                "/api/auth/login")
+                        .permitAll()
 
-                .anyRequest().authenticated()
-            )
+                        .anyRequest().authenticated())
 
-            .formLogin(AbstractHttpConfigurer::disable)
-            .httpBasic(AbstractHttpConfigurer::disable)
-            .logout(AbstractHttpConfigurer::disable)
-            .requestCache(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(logout -> logout
+                        .logoutUrl("/api/auth/logout")
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies("SECRETLY_SESSION")
+                        .logoutSuccessHandler(
+                                new HttpStatusReturningLogoutSuccessHandler(
+                                        HttpStatus.NO_CONTENT)))
+                .requestCache(AbstractHttpConfigurer::disable)
 
-            .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
-                )
-            );
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
 
         return http.build();
     }
@@ -71,8 +73,7 @@ public class SecurityConfig {
 
     @Bean
     public HttpSessionSecurityContextRepository securityContextRepository() {
-        HttpSessionSecurityContextRepository repository =
-                new HttpSessionSecurityContextRepository();
+        HttpSessionSecurityContextRepository repository = new HttpSessionSecurityContextRepository();
 
         repository.setDisableUrlRewriting(true);
 
