@@ -13,4 +13,8 @@ public interface ParticipantRepository
 
         List<Participant> findAllByEvent_IdOrderByCreatedAtAscIdAsc(
                         UUID eventId);
+
+        Optional<Participant> findByIdAndEvent_Id(
+                        UUID participantId,
+                        UUID eventId);
 }

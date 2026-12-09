@@ -98,4 +98,8 @@ public class Participant {
     public String getAccessTokenHash() {
         return accessTokenHash;
     }
+
+    public void rename(String name) {
+        this.name = name;
+    }
 }

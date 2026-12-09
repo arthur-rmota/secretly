@@ -16,7 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.secretly.participant.dto.UpdateParticipantNameRequest;
 import java.util.UUID;
 
 @Service
@@ -169,5 +169,50 @@ public class ParticipantService {
                                                 participant.getName(),
                                                 participant.getUser() != null))
                                 .toList();
+        }
+
+        @Transactional
+        public ParticipantSummaryResponse updateName(
+                        String hostEmail,
+                        UUID eventId,
+                        UUID participantId,
+                        UpdateParticipantNameRequest request) {
+
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getStatus() != EventStatus.OPEN &&
+                                event.getStatus() != EventStatus.REGISTRATION_CLOSED) {
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Não é possível editar participantes após o sorteio.");
+                }
+
+                Participant participant = participantRepository
+                                .findByIdAndEvent_Id(participantId, eventId)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Participante não encontrado."));
+
+                String name = request.name() == null
+                                ? ""
+                                : request.name().strip();
+
+                if (name.isBlank() || name.length() > 120) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Informe um nome válido.");
+                }
+
+                participant.rename(name);
+
+                return new ParticipantSummaryResponse(
+                                participant.getId(),
+                                participant.getName(),
+                                participant.getUser() != null);
         }
 }
