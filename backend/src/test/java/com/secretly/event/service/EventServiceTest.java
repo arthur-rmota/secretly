@@ -479,4 +479,134 @@ class EventServiceTest {
                                 HttpStatus.NOT_FOUND,
                                 exception.getStatusCode());
         }
+
+        @Test
+        void shouldUpdateOwnedEvent() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Evento antigo", null, null, null);
+
+                var request = new CreateEventRequest(
+                                "  Evento atualizado  ",
+                                "Nova descrição",
+                                today().plusDays(10),
+                                BudgetMode.MINIMUM,
+                                new BigDecimal("150.00"),
+                                null);
+
+                eventService.update(host.getEmail(), event.getId(), request);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Event updated = eventRepository
+                                .findById(event.getId())
+                                .orElseThrow();
+
+                assertEquals("Evento atualizado", updated.getName());
+                assertEquals("Nova descrição", updated.getDescription());
+                assertEquals(request.exchangeDate(), updated.getExchangeDate());
+                assertEquals(new BigDecimal("150.00"), updated.getBudgetMin());
+                assertEquals(EventStatus.OPEN, updated.getStatus());
+                assertEquals(host.getId(), updated.getHost().getId());
+        }
+
+        @Test
+        void shouldRejectUpdatingAnotherHostEvent() {
+                User owner = createHost("Organizador");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Evento privado", null, null, null);
+
+                var request = new CreateEventRequest(
+                                "Nome alterado",
+                                null,
+                                null,
+                                BudgetMode.NONE,
+                                null,
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.update(
+                                                otherHost.getEmail(),
+                                                event.getId(),
+                                                request));
+
+                assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "CLOSED",
+                        "DRAWN"
+        })
+        void shouldRejectForbiddenEventUpdate(EventStatus status) {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var request = new CreateEventRequest(
+                                "Evento atualizado",
+                                null,
+                                null,
+                                BudgetMode.MINIMUM,
+                                new BigDecimal("100.00"),
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.update(
+                                                host.getEmail(),
+                                                event.getId(),
+                                                request));
+
+                assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        }
+
+        @Test
+        void shouldAllowUpdatingInformationAfterDraw() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host,
+                                "Evento original",
+                                null,
+                                new BigDecimal("100.00"),
+                                null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = 'DRAWN' WHERE id = ?",
+                                event.getId());
+
+                entityManager.clear();
+
+                var request = new CreateEventRequest(
+                                "Novo nome",
+                                "Nova descrição",
+                                null,
+                                BudgetMode.MINIMUM,
+                                new BigDecimal("100.0"),
+                                null);
+
+                var response = eventService.update(
+                                host.getEmail(),
+                                event.getId(),
+                                request);
+
+                assertEquals("Novo nome", response.name());
+                assertEquals(EventStatus.DRAWN, response.status());
+                assertEquals(0, response.budgetMin().compareTo(
+                                new BigDecimal("100.00")));
+        }
 }

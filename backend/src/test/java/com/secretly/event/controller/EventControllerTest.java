@@ -1,5 +1,6 @@
 package com.secretly.event.controller;
 
+import com.secretly.event.enums.CoverAction;
 import com.secretly.auth.controller.AuthController;
 import com.secretly.auth.service.AuthService;
 import com.secretly.event.dto.CreateEventRequest;
@@ -445,5 +446,126 @@ class EventControllerTest {
 
                 mockMvc.perform(get("/api/events/{eventId}", eventId))
                                 .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void shouldUpdateEvent() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                var response = new EventSummaryResponse(
+                                eventId,
+                                "Evento atualizado",
+                                null,
+                                null,
+                                null,
+                                BudgetMode.NONE,
+                                null,
+                                null,
+                                EventStatus.OPEN,
+                                Instant.now());
+
+                when(eventService.update(
+                                eq(EMAIL),
+                                eq(eventId),
+                                any(CreateEventRequest.class))).thenReturn(response);
+
+                Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                mockMvc.perform(
+                                put("/api/events/{eventId}", eventId)
+                                                .cookie(csrfCookie)
+                                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {
+                                                                    "name": "Evento atualizado",
+                                                                    "budgetMode": "NONE"
+                                                                }
+                                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("Evento atualizado"));
+        }
+
+        @Test
+        void shouldRejectUpdateWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                put("/api/events/{eventId}", UUID.randomUUID())
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content(VALID_REQUEST))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(eventService);
+        }
+
+        @Test
+        void shouldUpdateEventWithCover() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                var response = new EventSummaryResponse(
+                                eventId,
+                                "Amigo Secreto",
+                                null,
+                                null,
+                                "/api/events/" + eventId + "/cover",
+                                BudgetMode.RANGE,
+                                new BigDecimal("50.00"),
+                                new BigDecimal("100.00"),
+                                EventStatus.OPEN,
+                                Instant.now());
+
+                when(eventService.update(
+                                eq(EMAIL),
+                                eq(eventId),
+                                any(CreateEventRequest.class),
+                                eq(CoverAction.REPLACE),
+                                any(MultipartFile.class))).thenReturn(response);
+
+                Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                var eventPart = new MockMultipartFile(
+                                "event",
+                                "event.json",
+                                "application/json",
+                                VALID_REQUEST.getBytes(StandardCharsets.UTF_8));
+
+                var coverPart = new MockMultipartFile(
+                                "cover",
+                                "cover.png",
+                                "image/png",
+                                new byte[] { 1, 2, 3 });
+
+                mockMvc.perform(
+                                multipart("/api/events/{eventId}", eventId)
+                                                .file(eventPart)
+                                                .file(coverPart)
+                                                .param("coverAction", "REPLACE")
+                                                .cookie(csrfCookie)
+                                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                                .with(request -> {
+                                                        request.setMethod("PUT");
+                                                        return request;
+                                                }))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.coverUrl").value(
+                                                "/api/events/" + eventId + "/cover"));
+
+                verify(eventService).update(
+                                eq(EMAIL),
+                                eq(eventId),
+                                any(CreateEventRequest.class),
+                                eq(CoverAction.REPLACE),
+                                any(MultipartFile.class));
         }
 }
