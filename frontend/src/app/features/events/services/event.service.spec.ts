@@ -1,16 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
-
+import { EventSummary } from '../models/event.model';
 import { EventService } from './event.service';
 
-import {
-  CreateEventRequest,
-  CreateEventResponse,
-} from '../models/event.model';
+import { CreateEventRequest, CreateEventResponse } from '../models/event.model';
 
 describe('EventService', () => {
   let service: EventService;
@@ -78,15 +72,9 @@ describe('EventService', () => {
   });
 
   it('should create event with cover using multipart', async () => {
-    const cover = new File(
-      ['image-content'],
-      'cover.png',
-      { type: 'image/png' },
-    );
+    const cover = new File(['image-content'], 'cover.png', { type: 'image/png' });
 
-    const result = firstValueFrom(
-      service.create(request, cover),
-    );
+    const result = firstValueFrom(service.create(request, cover));
 
     completeCsrfRequest();
 
@@ -102,16 +90,14 @@ describe('EventService', () => {
 
     expect(eventPart.type).toBe('application/json');
 
-    const eventJson = await new Promise<string>(
-      (resolve, reject) => {
-        const reader = new FileReader();
+    const eventJson = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
 
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
 
-        reader.readAsText(eventPart);
-      },
-    );
+      reader.readAsText(eventPart);
+    });
 
     expect(JSON.parse(eventJson)).toEqual(request);
 
@@ -119,9 +105,7 @@ describe('EventService', () => {
     expect(coverPart.type).toBe('image/png');
     expect(coverPart.size).toBe(cover.size);
 
-    expect(
-      eventRequest.request.headers.has('Content-Type'),
-    ).toBe(false);
+    expect(eventRequest.request.headers.has('Content-Type')).toBe(false);
 
     eventRequest.flush(response, {
       status: 201,
@@ -165,7 +149,48 @@ describe('EventService', () => {
   });
 
   it('should return protected cover URL', () => {
-    expect(service.getCoverUrl('event-123'))
-      .toBe('/api/events/event-123/cover');
+    expect(service.getCoverUrl('event-123')).toBe('/api/events/event-123/cover');
+  });
+  it('should list host events without requesting CSRF', async () => {
+    const event: EventSummary = {
+      ...request,
+      id: 'event-123',
+      coverUrl: null,
+      status: 'OPEN',
+      createdAt: '2026-12-08T12:00:00Z',
+    };
+
+    const result = firstValueFrom(service.listMyEvents());
+
+    httpTesting.expectNone('/api/auth/csrf');
+
+    const eventRequest = httpTesting.expectOne('/api/events');
+
+    expect(eventRequest.request.method).toBe('GET');
+
+    eventRequest.flush([event]);
+
+    expect(await result).toEqual([event]);
+  });
+
+  it('should return an empty event list', async () => {
+    const result = firstValueFrom(service.listMyEvents());
+
+    httpTesting.expectOne('/api/events').flush([]);
+
+    expect(await result).toEqual([]);
+  });
+
+  it('should propagate event listing errors', async () => {
+    const result = firstValueFrom(service.listMyEvents());
+
+    httpTesting.expectOne('/api/events').flush(null, {
+      status: 401,
+      statusText: 'Unauthorized',
+    });
+
+    await expect(result).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });
