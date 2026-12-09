@@ -74,9 +74,7 @@ public class ParticipantService {
                                 accessToken);
         }
 
-        private Participant requireGuest(
-                        UUID inviteCode,
-                        String accessToken) {
+        private Participant requireGuest(String accessToken) {
 
                 if (accessToken == null ||
                                 !accessToken.matches("[A-Za-z0-9_-]{43}")) {
@@ -91,12 +89,40 @@ public class ParticipantService {
                 return participantRepository
                                 .findByAccessTokenHash(hash)
                                 .filter(participant -> participant.getUser() == null)
-                                .filter(participant -> participant.getEvent()
-                                                .getInviteCode()
-                                                .equals(inviteCode))
                                 .orElseThrow(() -> new ResponseStatusException(
                                                 HttpStatus.UNAUTHORIZED,
                                                 "Acesso de convidado inválido."));
+        }
+
+        private Participant requireGuest(
+                        UUID inviteCode,
+                        String accessToken) {
+
+                Participant participant = requireGuest(accessToken);
+
+                if (!participant.getEvent()
+                                .getInviteCode()
+                                .equals(inviteCode)) {
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.UNAUTHORIZED,
+                                        "Acesso de convidado inválido.");
+                }
+
+                return participant;
+        }
+
+        private GuestSessionResponse toGuestSessionResponse(
+                        Participant participant) {
+
+                Event event = participant.getEvent();
+
+                return new GuestSessionResponse(
+                                participant.getId(),
+                                participant.getName(),
+                                event.getInviteCode(),
+                                event.getName(),
+                                event.getStatus());
         }
 
         @Transactional(readOnly = true)
@@ -107,13 +133,15 @@ public class ParticipantService {
                 Participant participant = requireGuest(
                                 inviteCode, accessToken);
 
-                Event event = participant.getEvent();
+                return toGuestSessionResponse(participant);
+        }
 
-                return new GuestSessionResponse(
-                                participant.getId(),
-                                participant.getName(),
-                                event.getInviteCode(),
-                                event.getName(),
-                                event.getStatus());
+        @Transactional(readOnly = true)
+        public GuestSessionResponse recoverAccess(
+                        String accessToken) {
+
+                Participant participant = requireGuest(accessToken);
+
+                return toGuestSessionResponse(participant);
         }
 }
