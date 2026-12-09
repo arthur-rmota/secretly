@@ -105,7 +105,13 @@
       } @else if (events().length > 0) {
         <div class="events-grid">
           @for (event of events(); track event.id) {
-            <app-event-card [event]="event" />
+            <a
+              class="event-link"
+              [routerLink]="['/eventos', event.id]"
+              [attr.aria-label]="'Ver detalhes de ' + event.name"
+            >
+              <app-event-card [event]="event" />
+            </a>
           }
         </div>
       } @else {

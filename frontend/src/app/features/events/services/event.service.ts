@@ -33,4 +33,7 @@ export class EventService {
   getCoverUrl(eventId: string): string {
     return `${this.baseUrl}/${eventId}/cover`;
   }
+  getDetails(eventId: string): Observable<EventSummary> {
+    return this.http.get<EventSummary>(`${this.baseUrl}/${encodeURIComponent(eventId)}`);
+  }
 }

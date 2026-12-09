@@ -46,4 +46,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/events/pages/event-create/event-create').then((m) => m.EventCreate),
   },
+  {
+    path: 'eventos/:id',
+    title: 'Detalhes do evento | Secretly',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/events/pages/event-details/event-details').then((m) => m.EventDetails),
+  },
 ];

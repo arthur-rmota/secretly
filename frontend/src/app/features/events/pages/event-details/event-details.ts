@@ -1,0 +1,97 @@
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
+
+import { EventService } from '../../services/event.service';
+import { EventSummary } from '../../models/event.model';
+import { AuthService } from '../../../auth/services/auth.service';
+
+import { EventDetailsContent } from '../../components/event-details-content/event-details-content';
+
+type DetailsState =
+  | { status: 'loading' }
+  | { status: 'ready'; event: EventSummary }
+  | { status: 'not-found' }
+  | { status: 'error' }
+  | { status: 'unauthorized' };
+
+@Component({
+  selector: 'app-event-details',
+  imports: [RouterLink, EventDetailsContent],
+  templateUrl: './event-details.html',
+  styleUrl: './event-details.scss',
+})
+export class EventDetails implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly eventService = inject(EventService);
+  private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly retry$ = new Subject<void>();
+
+  readonly state = signal<DetailsState>({
+    status: 'loading',
+  });
+
+  ngOnInit(): void {
+    combineLatest([this.route.paramMap, this.retry$.pipe(startWith(undefined))])
+      .pipe(
+        switchMap(([params]) => {
+          const eventId = params.get('id');
+
+          if (!eventId) {
+            return of<DetailsState>({
+              status: 'not-found',
+            });
+          }
+
+          return this.eventService.getDetails(eventId).pipe(
+            map((event): DetailsState => ({
+              status: 'ready',
+              event,
+            })),
+
+            startWith<DetailsState>({
+              status: 'loading',
+            }),
+
+            catchError((error: HttpErrorResponse) => {
+              if (error.status === 401) {
+                this.authService.clearSession();
+
+                void this.router.navigateByUrl('/login', {
+                  replaceUrl: true,
+                });
+
+                return of<DetailsState>({
+                  status: 'unauthorized',
+                });
+              }
+
+              if (error.status === 404 || error.status === 400) {
+                return of<DetailsState>({
+                  status: 'not-found',
+                });
+              }
+
+              return of<DetailsState>({
+                status: 'error',
+              });
+            }),
+          );
+        }),
+
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((state) => this.state.set(state));
+  }
+
+  retry(): void {
+    this.retry$.next();
+  }
+}
