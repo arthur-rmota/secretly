@@ -118,4 +118,30 @@ describe('ParticipantService', () => {
 
     expect(await result).toEqual(session);
   });
+  it('should list participants from an event', async () => {
+    const participants = [
+      {
+        id: 'participant-123',
+        name: 'Arthur',
+        host: true,
+      },
+      {
+        id: 'participant-456',
+        name: 'João',
+        host: false,
+      },
+    ];
+
+    const result = firstValueFrom(service.listByEvent('event-123'));
+
+    const request = httpTesting.expectOne('/api/events/event-123/participants');
+
+    expect(request.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/auth/csrf');
+
+    request.flush(participants);
+
+    expect(await result).toEqual(participants);
+  });
 });

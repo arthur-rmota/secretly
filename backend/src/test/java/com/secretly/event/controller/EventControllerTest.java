@@ -39,7 +39,7 @@ import com.secretly.participant.dto.JoinEventResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-
+import com.secretly.participant.dto.ParticipantSummaryResponse;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -954,5 +954,84 @@ class EventControllerTest {
                                 .andExpect(status().isForbidden());
 
                 verifyNoInteractions(participantService);
+        }
+
+        @Test
+        void shouldListParticipantsForAuthenticatedHost()
+                        throws Exception {
+
+                UUID eventId = UUID.randomUUID();
+
+                when(participantService.listByEvent(EMAIL, eventId))
+                                .thenReturn(List.of(
+                                                new ParticipantSummaryResponse(
+                                                                UUID.randomUUID(),
+                                                                "Anfitrião",
+                                                                true),
+                                                new ParticipantSummaryResponse(
+                                                                UUID.randomUUID(),
+                                                                "Arthur",
+                                                                false)));
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/participants", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"))
+                                .andExpect(jsonPath("$.length()").value(2))
+                                .andExpect(jsonPath("$[0].name").value("Anfitrião"))
+                                .andExpect(jsonPath("$[0].host").value(true))
+                                .andExpect(jsonPath("$[1].name").value("Arthur"))
+                                .andExpect(jsonPath("$[1].host").value(false))
+                                .andExpect(jsonPath("$[1].accessToken").doesNotExist())
+                                .andExpect(jsonPath("$[1].accessTokenHash").doesNotExist())
+                                .andExpect(jsonPath("$[1].user").doesNotExist())
+                                .andExpect(jsonPath("$[1].email").doesNotExist())
+                                .andExpect(jsonPath("$[1].wishes").doesNotExist())
+                                .andExpect(jsonPath("$[1].results").doesNotExist());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousParticipantListing()
+                        throws Exception {
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/participants",
+                                                UUID.randomUUID()))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectGuestParticipantListing()
+                        throws Exception {
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/participants",
+                                                UUID.randomUUID())
+                                                .cookie(new Cookie(
+                                                                "SECRETLY_GUEST",
+                                                                "a".repeat(43))))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        void shouldRejectListingFromInaccessibleEvent()
+                        throws Exception {
+
+                UUID eventId = UUID.randomUUID();
+
+                when(participantService.listByEvent(EMAIL, eventId))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND));
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/participants", eventId))
+                                .andExpect(status().isNotFound());
         }
 }

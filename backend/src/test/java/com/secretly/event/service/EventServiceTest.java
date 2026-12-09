@@ -1161,4 +1161,79 @@ class EventServiceTest {
 
                 assertEquals(status, session.eventStatus());
         }
+
+        @Test
+        void shouldListHostAndGuestsFromOwnedEvent() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                Event otherEvent = createTestEvent(
+                                host, "Outro evento", null, null, null);
+
+                participantService.join(
+                                otherEvent.getInviteCode(),
+                                new JoinEventRequest("Outro convidado"));
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var participants = participantService.listByEvent(
+                                host.getEmail(),
+                                event.getId());
+
+                assertEquals(2, participants.size());
+
+                assertEquals("Anfitrião", participants.get(0).name());
+                assertTrue(participants.get(0).host());
+
+                assertEquals("Arthur", participants.get(1).name());
+                assertFalse(participants.get(1).host());
+
+                assertEquals(
+                                guest.participantId(),
+                                participants.get(1).id());
+        }
+
+        @Test
+        void shouldRejectParticipantListingFromAnotherHost() {
+                User owner = createHost("Proprietário");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Evento privado", null, null, null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.listByEvent(
+                                                otherHost.getEmail(),
+                                                event.getId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectParticipantListingFromUnknownEvent() {
+                User host = createHost("Anfitrião");
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.listByEvent(
+                                                host.getEmail(),
+                                                UUID.randomUUID()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
 }
