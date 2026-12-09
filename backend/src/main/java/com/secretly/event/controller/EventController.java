@@ -7,7 +7,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import java.util.UUID;
 import jakarta.validation.Valid;
-
+import com.secretly.event.dto.EventSummaryResponse;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -19,48 +20,56 @@ import java.security.Principal;
 @RequestMapping("/api/events")
 public class EventController {
 
-    private final EventService eventService;
+        private final EventService eventService;
 
-    public EventController(EventService eventService) {
-        this.eventService = eventService;
-    }
+        public EventController(EventService eventService) {
+                this.eventService = eventService;
+        }
 
-    @GetMapping("/{eventId}/cover")
-    public ResponseEntity<byte[]> getCover(
-            Principal principal,
-            @PathVariable UUID eventId) {
-        var image = eventService.getCover(
-                principal.getName(),
-                eventId);
+        @GetMapping
+        public ResponseEntity<List<EventSummaryResponse>> listMyEvents(
+                        Principal principal) {
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.listMyEvents(principal.getName()));
+        }
 
-        return ResponseEntity.ok()
-                .contentType(
-                        MediaType.parseMediaType(image.contentType()))
-                .cacheControl(CacheControl.noStore())
-                .body(image.content());
-    }
+        @GetMapping("/{eventId}/cover")
+        public ResponseEntity<byte[]> getCover(
+                        Principal principal,
+                        @PathVariable UUID eventId) {
+                var image = eventService.getCover(
+                                principal.getName(),
+                                eventId);
 
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    public CreateEventResponse create(
-            Principal principal,
-            @Valid @RequestBody CreateEventRequest request) {
-        return eventService.create(
-                principal.getName(),
-                request);
-    }
+                return ResponseEntity.ok()
+                                .contentType(
+                                                MediaType.parseMediaType(image.contentType()))
+                                .cacheControl(CacheControl.noStore())
+                                .body(image.content());
+        }
 
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    public CreateEventResponse createWithCover(
-            Principal principal,
+        @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+        @ResponseStatus(HttpStatus.CREATED)
+        public CreateEventResponse create(
+                        Principal principal,
+                        @Valid @RequestBody CreateEventRequest request) {
+                return eventService.create(
+                                principal.getName(),
+                                request);
+        }
 
-            @Valid @RequestPart("event") CreateEventRequest request,
+        @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        @ResponseStatus(HttpStatus.CREATED)
+        public CreateEventResponse createWithCover(
+                        Principal principal,
 
-            @RequestPart(value = "cover", required = false) MultipartFile cover) {
-        return eventService.create(
-                principal.getName(),
-                request,
-                cover);
-    }
+                        @Valid @RequestPart("event") CreateEventRequest request,
+
+                        @RequestPart(value = "cover", required = false) MultipartFile cover) {
+                return eventService.create(
+                                principal.getName(),
+                                request,
+                                cover);
+        }
 }
