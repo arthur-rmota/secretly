@@ -3,6 +3,7 @@ package com.secretly.participant.controller;
 import com.secretly.participant.dto.JoinEventRequest;
 import com.secretly.participant.dto.JoinEventResponse;
 import com.secretly.participant.dto.GuestSessionResponse;
+import com.secretly.participant.dto.RecoverGuestAccessRequest;
 import com.secretly.participant.service.ParticipantService;
 
 import jakarta.validation.Valid;
@@ -35,21 +36,31 @@ public class ParticipantController {
         this.participantService = participantService;
     }
 
-    @PostMapping("/invites/{inviteCode}/join")
-    public ResponseEntity<JoinEventResponse> join(
-            @PathVariable UUID inviteCode,
-            @Valid @RequestBody JoinEventRequest request) {
+    private ResponseCookie createGuestCookie(
+            UUID inviteCode,
+            String accessToken) {
 
-        JoinEventResponse result = participantService.join(inviteCode, request);
-
-        ResponseCookie cookie = ResponseCookie
-                .from(GUEST_COOKIE, result.accessToken())
+        return ResponseCookie
+                .from(GUEST_COOKIE, accessToken)
                 .httpOnly(true)
                 .secure(secureCookie)
                 .sameSite("Lax")
                 .path("/api/guest/" + inviteCode)
                 .maxAge(Duration.ofDays(90))
                 .build();
+    }
+
+    @PostMapping("/invites/{inviteCode}/join")
+    public ResponseEntity<JoinEventResponse> join(
+            @PathVariable UUID inviteCode,
+            @Valid @RequestBody JoinEventRequest request) {
+
+        JoinEventResponse result =
+                participantService.join(inviteCode, request);
+
+        ResponseCookie cookie = createGuestCookie(
+                inviteCode,
+                result.accessToken());
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -61,11 +72,32 @@ public class ParticipantController {
     @GetMapping("/guest/{inviteCode}/me")
     public ResponseEntity<GuestSessionResponse> getGuestSession(
             @PathVariable UUID inviteCode,
-            @CookieValue(name = GUEST_COOKIE, required = false) String accessToken) {
+            @CookieValue(
+                    name = GUEST_COOKIE,
+                    required = false
+            ) String accessToken) {
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(participantService.getGuestSession(
                         inviteCode, accessToken));
+    }
+
+    @PostMapping("/guest/recover")
+    public ResponseEntity<GuestSessionResponse> recoverAccess(
+            @Valid @RequestBody RecoverGuestAccessRequest request) {
+
+        GuestSessionResponse session =
+                participantService.recoverAccess(
+                        request.accessToken());
+
+        ResponseCookie cookie = createGuestCookie(
+                session.inviteCode(),
+                request.accessToken());
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .cacheControl(CacheControl.noStore())
+                .body(session);
     }
 }
