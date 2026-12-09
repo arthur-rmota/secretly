@@ -1,0 +1,77 @@
+package com.secretly.participant.service;
+
+import com.secretly.event.entity.Event;
+import com.secretly.event.enums.EventStatus;
+import com.secretly.event.repository.EventRepository;
+
+import com.secretly.participant.dto.JoinEventRequest;
+import com.secretly.participant.dto.JoinEventResponse;
+import com.secretly.participant.entity.Participant;
+import com.secretly.participant.repository.ParticipantRepository;
+import com.secretly.participant.security.GuestAccessToken;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+@Service
+public class ParticipantService {
+
+    private final ParticipantRepository participantRepository;
+    private final EventRepository eventRepository;
+
+    public ParticipantService(
+            ParticipantRepository participantRepository,
+            EventRepository eventRepository) {
+
+        this.participantRepository = participantRepository;
+        this.eventRepository = eventRepository;
+    }
+
+    @Transactional
+    public JoinEventResponse join(
+            UUID inviteCode,
+            JoinEventRequest request) {
+
+        Event event = eventRepository
+                .findForUpdateByInviteCode(inviteCode)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Convite não encontrado."));
+
+        if (event.getStatus() != EventStatus.OPEN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "As inscrições deste evento estão encerradas.");
+        }
+
+        String name = request.name().strip();
+
+        if (name.isBlank() || name.length() > 120) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Informe um nome válido.");
+        }
+
+        String accessToken = GuestAccessToken.generate();
+
+        String accessTokenHash =
+                GuestAccessToken.hash(accessToken);
+
+        Participant participant = new Participant(
+                event,
+                name,
+                accessTokenHash);
+
+        participantRepository.save(participant);
+
+        return new JoinEventResponse(
+                participant.getId(),
+                participant.getName(),
+                event.getName(),
+                accessToken);
+    }
+}

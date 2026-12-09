@@ -24,4 +24,8 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
                         String email);
 
         Optional<Event> findByInviteCode(UUID inviteCode);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        Optional<Event> findForUpdateByInviteCode(
+                        UUID inviteCode);
 }
