@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
 import { CreateEventRequest, CreateEventResponse, EventSummary } from '../models/event.model';
+import { CoverAction } from '../models/event.model';
 
 @Injectable({
   providedIn: 'root',
@@ -35,5 +36,40 @@ export class EventService {
   }
   getDetails(eventId: string): Observable<EventSummary> {
     return this.http.get<EventSummary>(`${this.baseUrl}/${encodeURIComponent(eventId)}`);
+  }
+  update(
+    eventId: string,
+    request: CreateEventRequest,
+    coverAction: CoverAction = 'KEEP',
+    cover: File | null = null,
+  ): Observable<EventSummary> {
+    let body: CreateEventRequest | FormData = request;
+
+    if (coverAction !== 'KEEP' || cover) {
+      const formData = new FormData();
+
+      formData.append(
+        'event',
+        new Blob([JSON.stringify(request)], {
+          type: 'application/json',
+        }),
+      );
+
+      formData.append('coverAction', coverAction);
+
+      if (cover) {
+        formData.append('cover', cover);
+      }
+
+      body = formData;
+    }
+
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.put<EventSummary>(`${this.baseUrl}/${encodeURIComponent(eventId)}`, body),
+        ),
+      );
   }
 }

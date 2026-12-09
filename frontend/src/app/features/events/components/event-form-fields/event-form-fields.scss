@@ -262,3 +262,15 @@ form {
     justify-content: flex-end;
   }
 }
+.form-field {
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+}
+
+.form-actions {
+  margin-top: 16px;
+}

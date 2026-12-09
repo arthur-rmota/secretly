@@ -212,4 +212,79 @@ describe('EventService', () => {
 
     expect(await result).toEqual(event);
   });
+  it('should update event using PUT', async () => {
+    const event: EventSummary = {
+      ...request,
+      id: 'event-123',
+      coverUrl: null,
+      status: 'OPEN',
+      createdAt: '2026-12-08T12:00:00Z',
+    };
+
+    const result = firstValueFrom(service.update(event.id, request));
+
+    completeCsrfRequest();
+
+    const updateRequest = httpTesting.expectOne('/api/events/event-123');
+
+    expect(updateRequest.request.method).toBe('PUT');
+    expect(updateRequest.request.body).toEqual(request);
+
+    updateRequest.flush(event);
+
+    expect(await result).toEqual(event);
+  });
+
+  it('should send multipart when removing cover', async () => {
+    const event: EventSummary = {
+      ...request,
+      id: 'event-123',
+      coverUrl: null,
+      status: 'OPEN',
+      createdAt: '2026-12-08T12:00:00Z',
+    };
+
+    const result = firstValueFrom(service.update(event.id, request, 'REMOVE'));
+
+    completeCsrfRequest();
+
+    const updateRequest = httpTesting.expectOne('/api/events/event-123');
+
+    expect(updateRequest.request.method).toBe('PUT');
+
+    const body = updateRequest.request.body as FormData;
+
+    expect(body.get('coverAction')).toBe('REMOVE');
+    expect(body.has('cover')).toBe(false);
+
+    updateRequest.flush(event);
+
+    expect(await result).toEqual(event);
+  });
+
+  it('should send multipart when replacing cover', async () => {
+    const cover = new File(['image'], 'cover.png', { type: 'image/png' });
+
+    const result = firstValueFrom(service.update('event-123', request, 'REPLACE', cover));
+
+    completeCsrfRequest();
+
+    const updateRequest = httpTesting.expectOne('/api/events/event-123');
+
+    const body = updateRequest.request.body as FormData;
+
+    expect(updateRequest.request.method).toBe('PUT');
+    expect(body.get('coverAction')).toBe('REPLACE');
+    expect((body.get('cover') as File).name).toBe('cover.png');
+
+    updateRequest.flush({
+      ...request,
+      id: 'event-123',
+      coverUrl: '/api/events/event-123/cover',
+      status: 'OPEN',
+      createdAt: '2026-12-08T12:00:00Z',
+    });
+
+    await result;
+  });
 });

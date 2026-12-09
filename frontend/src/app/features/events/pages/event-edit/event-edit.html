@@ -1,0 +1,87 @@
+<main class="event-create-page">
+  @if (loading()) {
+    <section class="edit-feedback" role="status">
+      <p>Carregando evento...</p>
+    </section>
+  } @else if (loadError()) {
+    <section class="edit-feedback">
+      <h1>Não foi possível abrir o evento</h1>
+
+      <p role="alert">{{ loadError() }}</p>
+
+      <button type="button" class="primary-button" (click)="retry()">Tentar novamente</button>
+
+      <a routerLink="/eventos">Voltar para meus eventos</a>
+    </section>
+  } @else if (event(); as current) {
+    @if (current.status === 'CLOSED') {
+      <section class="edit-feedback">
+        <h1>Evento encerrado</h1>
+
+        <p>Eventos encerrados não podem ser editados.</p>
+
+        <a [routerLink]="['/eventos', current.id]" class="primary-button"> Voltar para detalhes </a>
+      </section>
+    } @else {
+      <div class="page-shell">
+        <div class="page-intro">
+          <a
+            [routerLink]="['/eventos', current.id]"
+            class="back-button"
+            aria-label="Voltar para detalhes"
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7M19 12H5" />
+            </svg>
+          </a>
+
+          <header class="page-header">
+            <h1>Editar evento</h1>
+            <p>Atualize as informações do seu amigo secreto.</p>
+          </header>
+        </div>
+
+        <section class="form-column">
+          <app-event-form-fields
+            [eventForm]="form"
+            [minimumDate]="minimumDate"
+            [editing]="true"
+            [budgetLocked]="budgetLocked()"
+            [coverPreview]="coverPreview()"
+            [coverError]="coverError()"
+            [errorMessage]="errorMessage()"
+            [submitting]="submitting()"
+            [cancelLink]="'/eventos/' + current.id"
+            (formSubmitted)="submit()"
+            (budgetModeChanged)="onBudgetModeChange()"
+            (coverSelected)="selectCover($event)"
+            (coverRemoved)="removeCover()"
+          />
+        </section>
+
+        <aside class="preview-column">
+          <app-event-preview
+            [name]="previewName"
+            [description]="previewDescription"
+            [exchangeDate]="previewExchangeDate"
+            [budget]="previewBudget"
+            [cover]="coverPreview()"
+            [expanded]="mobilePreviewOpen()"
+            [editing]="true"
+            (togglePreview)="toggleMobilePreview()"
+          />
+        </aside>
+      </div>
+    }
+  }
+</main>

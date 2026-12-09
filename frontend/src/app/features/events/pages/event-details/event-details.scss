@@ -120,3 +120,12 @@
     animation: none;
   }
 }
+.edit-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+
+  .primary-button {
+    gap: 8px;
+  }
+}

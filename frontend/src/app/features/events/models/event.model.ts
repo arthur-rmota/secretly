@@ -24,3 +24,4 @@ export interface EventSummary extends CreateEventRequest {
   status: EventStatus;
   createdAt: string;
 }
+export type CoverAction = 'KEEP' | 'REPLACE' | 'REMOVE';
