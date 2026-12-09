@@ -26,8 +26,8 @@ describe('PublicInvite', () => {
 
   const participantServiceMock = {
     join: vi.fn(),
+    getGuestSession: vi.fn(),
   };
-
   beforeEach(async () => {
     eventServiceMock.getPublicInvite.mockReset();
     eventServiceMock.getPublicInvite.mockReturnValue(of(invite));
@@ -55,6 +55,11 @@ describe('PublicInvite', () => {
         },
       ],
     }).compileComponents();
+    participantServiceMock.getGuestSession.mockReset();
+
+    participantServiceMock.getGuestSession.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
   });
 
   function createComponent() {
@@ -173,5 +178,27 @@ describe('PublicInvite', () => {
     expect(fixture.nativeElement.textContent).toContain('Inscrições encerradas');
 
     expect(fixture.componentInstance.joinResult()).toBeNull();
+  });
+
+  it('should recognize an existing guest session', () => {
+    participantServiceMock.getGuestSession.mockReturnValue(
+      of({
+        participantId: 'participant-123',
+        name: 'Arthur',
+        inviteCode: 'invite-123',
+        eventName: invite.name,
+        eventStatus: 'OPEN',
+      }),
+    );
+
+    const fixture = createComponent();
+
+    expect(fixture.nativeElement.textContent).toContain('Que bom ter você de volta!');
+
+    expect(fixture.nativeElement.querySelector('.join-form')).toBeNull();
+
+    fixture.componentInstance.joinEvent();
+
+    expect(participantServiceMock.join).not.toHaveBeenCalled();
   });
 });

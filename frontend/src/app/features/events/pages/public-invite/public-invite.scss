@@ -489,3 +489,26 @@
     font-size: var(--font-size-xs);
   }
 }
+.returning-guest {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px 0 4px;
+  text-align: center;
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-extrabold);
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
+
+  .primary-button {
+    width: 100%;
+    background: var(--color-secondary);
+    color: #ffffff;
+  }
+}

@@ -1,3 +1,5 @@
+import { EventStatus } from '../../events/models/event.model';
+
 export interface JoinEventRequest {
   name: string;
 }
@@ -7,4 +9,11 @@ export interface JoinEventResponse {
   name: string;
   eventName: string;
   accessToken: string;
+}
+export interface GuestSessionResponse {
+  participantId: string;
+  name: string;
+  inviteCode: string;
+  eventName: string;
+  eventStatus: EventStatus;
 }

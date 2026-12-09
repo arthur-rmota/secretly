@@ -2,19 +2,35 @@ import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
+import {
+  catchError,
+  combineLatest,
+  map,
+  of,
+  startWith,
+  Subject,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { computed } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ParticipantService } from '../../../participant/services/participant.service';
-import { JoinEventResponse } from '../../../participant/models/participant.model';
+import {
+  JoinEventResponse,
+  GuestSessionResponse,
+} from '../../../participant/models/participant.model';
 import { EventService } from '../../services/event.service';
 import { PublicInviteResponse } from '../../models/event.model';
 import { formatEventDate, formatEventBudget } from '../../utils/event-display';
 
 type InviteState =
   | { status: 'loading' }
-  | { status: 'ready'; invite: PublicInviteResponse }
+  | {
+      status: 'ready';
+      invite: PublicInviteResponse;
+      guest: GuestSessionResponse | null;
+    }
   | { status: 'not-found' }
   | { status: 'error' };
 
@@ -62,10 +78,23 @@ export class PublicInvite implements OnInit {
           }
 
           return this.eventService.getPublicInvite(inviteCode).pipe(
-            map((invite): InviteState => ({
-              status: 'ready',
-              invite,
-            })),
+            switchMap((invite) =>
+              this.participantService.getGuestSession(inviteCode).pipe(
+                catchError((error: HttpErrorResponse) => {
+                  if (error.status === 401) {
+                    return of(null);
+                  }
+
+                  return throwError(() => error);
+                }),
+
+                map((guest): InviteState => ({
+                  status: 'ready',
+                  invite,
+                  guest,
+                })),
+              ),
+            ),
 
             startWith<InviteState>({
               status: 'loading',
@@ -136,6 +165,7 @@ export class PublicInvite implements OnInit {
       this.joinResult() ||
       !inviteCode ||
       view.status !== 'ready' ||
+      view.guest !== null ||
       !view.invite.acceptingParticipants ||
       this.nameControl.invalid ||
       !name
@@ -176,6 +206,7 @@ export class PublicInvite implements OnInit {
           if (error.status === 409) {
             this.state.set({
               status: 'ready',
+              guest: null,
               invite: {
                 ...view.invite,
                 acceptingParticipants: false,

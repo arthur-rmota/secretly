@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-
+import { GuestSessionResponse } from '../models/participant.model';
 import { Observable, switchMap } from 'rxjs';
 
 import { JoinEventRequest, JoinEventResponse } from '../models/participant.model';
@@ -22,5 +22,8 @@ export class ParticipantService {
           ),
         ),
       );
+  }
+  getGuestSession(inviteCode: string): Observable<GuestSessionResponse> {
+    return this.http.get<GuestSessionResponse>(`/api/guest/${encodeURIComponent(inviteCode)}/me`);
   }
 }
