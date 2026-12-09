@@ -17,4 +17,8 @@ public interface ParticipantRepository
         Optional<Participant> findByIdAndEvent_Id(
                         UUID participantId,
                         UUID eventId);
+
+        Optional<Participant> findByEvent_IdAndUser_Email(
+                        UUID eventId,
+                        String email);
 }

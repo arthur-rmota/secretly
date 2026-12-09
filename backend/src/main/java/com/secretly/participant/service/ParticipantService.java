@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.secretly.participant.dto.UpdateParticipantNameRequest;
 import java.util.UUID;
+import org.springframework.transaction.annotation.Propagation;
 
 @Service
 public class ParticipantService {
@@ -249,5 +250,47 @@ public class ParticipantService {
                 }
 
                 participantRepository.delete(participant);
+        }
+
+        @Transactional(propagation = Propagation.MANDATORY)
+        public Participant requireHostForUpdate(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                return participantRepository
+                                .findByEvent_IdAndUser_Email(
+                                                event.getId(),
+                                                hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Participação não encontrada."));
+        }
+
+        @Transactional(propagation = Propagation.MANDATORY)
+        public Participant requireGuestForUpdate(
+                        UUID inviteCode,
+                        String accessToken) {
+
+                if (accessToken == null ||
+                                !accessToken.matches("[A-Za-z0-9_-]{43}")) {
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.UNAUTHORIZED,
+                                        "Acesso de convidado inválido.");
+                }
+
+                eventRepository
+                                .findForUpdateByInviteCode(inviteCode)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED,
+                                                "Acesso de convidado inválido."));
+
+                return requireGuest(inviteCode, accessToken);
         }
 }
