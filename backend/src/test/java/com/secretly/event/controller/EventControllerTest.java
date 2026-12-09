@@ -14,7 +14,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import java.nio.charset.StandardCharsets;
 import jakarta.servlet.http.Cookie;
-
+import com.secretly.event.dto.EventSummaryResponse;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -309,5 +310,87 @@ class EventControllerTest {
                                 .andExpect(status().isUnauthorized());
 
                 verifyNoInteractions(eventService);
+        }
+
+        @Test
+        void shouldListAuthenticatedHostEvents() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                var event = new EventSummaryResponse(
+                                eventId,
+                                "Amigo Secreto",
+                                "Confraternização",
+                                null,
+                                "/api/events/" + eventId + "/cover",
+                                BudgetMode.RANGE,
+                                new BigDecimal("50.00"),
+                                new BigDecimal("100.00"),
+                                EventStatus.OPEN,
+                                Instant.now());
+
+                when(eventService.listMyEvents(EMAIL))
+                                .thenReturn(List.of(event));
+
+                mockMvc.perform(get("/api/events"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id")
+                                                .value(eventId.toString()))
+                                .andExpect(jsonPath("$[0].name")
+                                                .value("Amigo Secreto"))
+                                .andExpect(jsonPath("$[0].status")
+                                                .value("OPEN"))
+                                .andExpect(jsonPath("$[0].budgetMode")
+                                                .value("RANGE"))
+                                .andExpect(jsonPath("$[0].coverImageKey")
+                                                .doesNotExist())
+                                .andExpect(jsonPath("$[0].passwordHash")
+                                                .doesNotExist())
+                                .andExpect(jsonPath("$[0].host")
+                                                .doesNotExist());
+
+                verify(eventService).listMyEvents(EMAIL);
+        }
+
+        @Test
+        void shouldReturnEmptyEventList() throws Exception {
+                when(eventService.listMyEvents(EMAIL))
+                                .thenReturn(List.of());
+
+                mockMvc.perform(get("/api/events"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().json("[]"));
+
+                verify(eventService).listMyEvents(EMAIL);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectUnauthenticatedEventListing()
+                        throws Exception {
+
+                mockMvc.perform(get("/api/events"))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(eventService);
+        }
+
+        @Test
+        void shouldIgnoreHostEmailProvidedByClient()
+                        throws Exception {
+
+                when(eventService.listMyEvents(EMAIL))
+                                .thenReturn(List.of());
+
+                mockMvc.perform(
+                                get("/api/events")
+                                                .param("hostEmail", "outro@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().json("[]"));
+
+                verify(eventService).listMyEvents(EMAIL);
+
+                verify(eventService, never())
+                                .listMyEvents("outro@example.com");
         }
 }

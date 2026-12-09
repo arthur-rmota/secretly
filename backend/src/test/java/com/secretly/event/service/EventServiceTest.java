@@ -9,7 +9,8 @@ import com.secretly.participant.entity.Participant;
 import com.secretly.participant.repository.ParticipantRepository;
 import com.secretly.user.entity.User;
 import com.secretly.user.repository.UserRepository;
-
+import com.secretly.event.dto.EventSummaryResponse;
+import java.util.List;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
@@ -37,241 +38,378 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class EventServiceTest {
 
-    @Autowired
-    private EventService eventService;
+        @Autowired
+        private EventService eventService;
 
-    @Autowired
-    private EventRepository eventRepository;
+        @Autowired
+        private EventRepository eventRepository;
 
-    @Autowired
-    private ParticipantRepository participantRepository;
+        @Autowired
+        private ParticipantRepository participantRepository;
 
-    @Autowired
-    private UserRepository userRepository;
+        @Autowired
+        private UserRepository userRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+        @Autowired
+        private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+        @Autowired
+        private JdbcTemplate jdbcTemplate;
 
-    @PersistenceContext
-    private EntityManager entityManager;
+        @PersistenceContext
+        private EntityManager entityManager;
 
-    private User createHost(String name) {
-        return userRepository.saveAndFlush(
-                new User(
-                        name,
-                        UUID.randomUUID() + "@example.com",
-                        passwordEncoder.encode("SenhaTeste123")
-                )
-        );
-    }
-
-    private LocalDate today() {
-        return LocalDate.now(ZoneId.of("America/Sao_Paulo"));
-    }
-
-    @ParameterizedTest
-    @CsvSource(
-            value = {
-                    "NONE, NULL, NULL",
-                    "MINIMUM, 50.00, NULL",
-                    "MAXIMUM, NULL, 100.00",
-                    "RANGE, 50.00, 100.00"
-            },
-            nullValues = "NULL"
-    )
-    void shouldCreateEventAndHostParticipant(
-            BudgetMode mode,
-            BigDecimal min,
-            BigDecimal max
-    ) {
-        User host = createHost("Anfitrião de teste");
-
-        CreateEventRequest request = new CreateEventRequest(
-                "  Amigo Secreto  ",
-                "  Confraternização  ",
-                today().plusDays(10),
-                mode,
-                min,
-                max
-        );
-
-        var response = eventService.create(
-                host.getEmail(),
-                request
-        );
-
-        entityManager.flush();
-        entityManager.clear();
-
-        Event event = eventRepository
-                .findById(response.id())
-                .orElseThrow();
-
-        Participant participant = participantRepository
-                .findById(response.hostParticipantId())
-                .orElseThrow();
-
-        assertEquals("Amigo Secreto", event.getName());
-        assertEquals("Confraternização", event.getDescription());
-
-        assertEquals(
-                request.exchangeDate(),
-                event.getExchangeDate()
-        );
-
-        assertEquals(EventStatus.OPEN, event.getStatus());
-        assertEquals(mode, response.budgetMode());
-
-        assertEquals(min, event.getBudgetMin());
-        assertEquals(max, event.getBudgetMax());
-
-        assertEquals(host.getId(), event.getHost().getId());
-        assertEquals(host.getId(), participant.getUser().getId());
-        assertEquals(event.getId(), participant.getEvent().getId());
-        assertEquals(host.getName(), participant.getName());
-
-        assertNull(event.getCoverImageKey());
-        assertNotNull(event.getCreatedAt());
-        assertNotNull(participant.getCreatedAt());
-
-        Long participantCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM participants WHERE event_id = ?",
-                Long.class,
-                event.getId()
-        );
-
-        assertEquals(1L, participantCount.longValue());
-    }
-
-    @ParameterizedTest
-    @CsvSource(
-            value = {
-                    "NONE, 10.00, NULL",
-                    "MINIMUM, NULL, NULL",
-                    "MAXIMUM, 10.00, 20.00",
-                    "RANGE, 100.00, 50.00",
-                    "RANGE, 50.00, NULL",
-                    "MINIMUM, -1.00, NULL"
-            },
-            nullValues = "NULL"
-    )
-    void shouldRejectInvalidBudget(
-            BudgetMode mode,
-            BigDecimal min,
-            BigDecimal max
-    ) {
-        User host = createHost("Anfitrião de teste");
-
-        CreateEventRequest request = new CreateEventRequest(
-                "Amigo Secreto",
-                null,
-                null,
-                mode,
-                min,
-                max
-        );
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> eventService.create(host.getEmail(), request)
-        );
-
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                exception.getStatusCode()
-        );
-    }
-
-    @Test
-    void shouldRejectPastExchangeDate() {
-        User host = createHost("Anfitrião de teste");
-
-        CreateEventRequest request = new CreateEventRequest(
-                "Amigo Secreto",
-                null,
-                today().minusDays(1),
-                BudgetMode.NONE,
-                null,
-                null
-        );
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> eventService.create(host.getEmail(), request)
-        );
-
-        assertEquals(
-                HttpStatus.BAD_REQUEST,
-                exception.getStatusCode()
-        );
-    }
-
-    @Test
-    void shouldRejectUnknownHost() {
-        CreateEventRequest request = new CreateEventRequest(
-                "Amigo Secreto",
-                null,
-                null,
-                BudgetMode.NONE,
-                null,
-                null
-        );
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> eventService.create(
-                        UUID.randomUUID() + "@example.com",
-                        request
-                )
-        );
-
-        assertEquals(
-                HttpStatus.UNAUTHORIZED,
-                exception.getStatusCode()
-        );
-    }
-
-    @Test
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void shouldRollbackEventWhenParticipantCreationFails() {
-        User host = createHost(" ");
-
-        try {
-            CreateEventRequest request = new CreateEventRequest(
-                    "Evento de teste",
-                    null,
-                    null,
-                    BudgetMode.NONE,
-                    null,
-                    null
-            );
-
-            assertThrows(
-                    DataIntegrityViolationException.class,
-                    () -> eventService.create(
-                            host.getEmail(),
-                            request
-                    )
-            );
-
-            Long eventCount = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM events WHERE host_id = ?",
-                    Long.class,
-                    host.getId()
-            );
-
-            assertEquals(0L, eventCount.longValue());
-
-        } finally {
-            jdbcTemplate.update(
-                    "DELETE FROM events WHERE host_id = ?",
-                    host.getId()
-            );
-
-            userRepository.deleteById(host.getId());
+        private User createHost(String name) {
+                return userRepository.saveAndFlush(
+                                new User(
+                                                name,
+                                                UUID.randomUUID() + "@example.com",
+                                                passwordEncoder.encode("SenhaTeste123")));
         }
-    }
+
+        private LocalDate today() {
+                return LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        }
+
+        @ParameterizedTest
+        @CsvSource(value = {
+                        "NONE, NULL, NULL",
+                        "MINIMUM, 50.00, NULL",
+                        "MAXIMUM, NULL, 100.00",
+                        "RANGE, 50.00, 100.00"
+        }, nullValues = "NULL")
+        void shouldCreateEventAndHostParticipant(
+                        BudgetMode mode,
+                        BigDecimal min,
+                        BigDecimal max) {
+                User host = createHost("Anfitrião de teste");
+
+                CreateEventRequest request = new CreateEventRequest(
+                                "  Amigo Secreto  ",
+                                "  Confraternização  ",
+                                today().plusDays(10),
+                                mode,
+                                min,
+                                max);
+
+                var response = eventService.create(
+                                host.getEmail(),
+                                request);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Event event = eventRepository
+                                .findById(response.id())
+                                .orElseThrow();
+
+                Participant participant = participantRepository
+                                .findById(response.hostParticipantId())
+                                .orElseThrow();
+
+                assertEquals("Amigo Secreto", event.getName());
+                assertEquals("Confraternização", event.getDescription());
+
+                assertEquals(
+                                request.exchangeDate(),
+                                event.getExchangeDate());
+
+                assertEquals(EventStatus.OPEN, event.getStatus());
+                assertEquals(mode, response.budgetMode());
+
+                assertEquals(min, event.getBudgetMin());
+                assertEquals(max, event.getBudgetMax());
+
+                assertEquals(host.getId(), event.getHost().getId());
+                assertEquals(host.getId(), participant.getUser().getId());
+                assertEquals(event.getId(), participant.getEvent().getId());
+                assertEquals(host.getName(), participant.getName());
+
+                assertNull(event.getCoverImageKey());
+                assertNotNull(event.getCreatedAt());
+                assertNotNull(participant.getCreatedAt());
+
+                Long participantCount = jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM participants WHERE event_id = ?",
+                                Long.class,
+                                event.getId());
+
+                assertEquals(1L, participantCount.longValue());
+        }
+
+        @ParameterizedTest
+        @CsvSource(value = {
+                        "NONE, 10.00, NULL",
+                        "MINIMUM, NULL, NULL",
+                        "MAXIMUM, 10.00, 20.00",
+                        "RANGE, 100.00, 50.00",
+                        "RANGE, 50.00, NULL",
+                        "MINIMUM, -1.00, NULL"
+        }, nullValues = "NULL")
+        void shouldRejectInvalidBudget(
+                        BudgetMode mode,
+                        BigDecimal min,
+                        BigDecimal max) {
+                User host = createHost("Anfitrião de teste");
+
+                CreateEventRequest request = new CreateEventRequest(
+                                "Amigo Secreto",
+                                null,
+                                null,
+                                mode,
+                                min,
+                                max);
+
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.create(host.getEmail(), request));
+
+                assertEquals(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectPastExchangeDate() {
+                User host = createHost("Anfitrião de teste");
+
+                CreateEventRequest request = new CreateEventRequest(
+                                "Amigo Secreto",
+                                null,
+                                today().minusDays(1),
+                                BudgetMode.NONE,
+                                null,
+                                null);
+
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.create(host.getEmail(), request));
+
+                assertEquals(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectUnknownHost() {
+                CreateEventRequest request = new CreateEventRequest(
+                                "Amigo Secreto",
+                                null,
+                                null,
+                                BudgetMode.NONE,
+                                null,
+                                null);
+
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.create(
+                                                UUID.randomUUID() + "@example.com",
+                                                request));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void shouldRollbackEventWhenParticipantCreationFails() {
+                User host = createHost(" ");
+
+                try {
+                        CreateEventRequest request = new CreateEventRequest(
+                                        "Evento de teste",
+                                        null,
+                                        null,
+                                        BudgetMode.NONE,
+                                        null,
+                                        null);
+
+                        assertThrows(
+                                        DataIntegrityViolationException.class,
+                                        () -> eventService.create(
+                                                        host.getEmail(),
+                                                        request));
+
+                        Long eventCount = jdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM events WHERE host_id = ?",
+                                        Long.class,
+                                        host.getId());
+
+                        assertEquals(0L, eventCount.longValue());
+
+                } finally {
+                        jdbcTemplate.update(
+                                        "DELETE FROM events WHERE host_id = ?",
+                                        host.getId());
+
+                        userRepository.deleteById(host.getId());
+                }
+        }
+
+        private Event createTestEvent(
+                        User host,
+                        String name,
+                        String coverImageKey,
+                        BigDecimal min,
+                        BigDecimal max) {
+                return eventRepository.saveAndFlush(
+                                new Event(
+                                                host,
+                                                name,
+                                                null,
+                                                null,
+                                                coverImageKey,
+                                                min,
+                                                max));
+        }
+
+        @Test
+        void shouldListOnlyEventsOwnedByAuthenticatedHost() {
+                User firstHost = createHost("Primeiro anfitrião");
+                User secondHost = createHost("Segundo anfitrião");
+
+                Event firstEvent = createTestEvent(
+                                firstHost,
+                                "Evento da família",
+                                null,
+                                null,
+                                null);
+
+                Event secondEvent = createTestEvent(
+                                firstHost,
+                                "Evento dos amigos",
+                                null,
+                                null,
+                                null);
+
+                Event privateEvent = createTestEvent(
+                                secondHost,
+                                "Evento de outro anfitrião",
+                                null,
+                                null,
+                                null);
+
+                entityManager.clear();
+
+                List<EventSummaryResponse> events = eventService.listMyEvents(firstHost.getEmail());
+
+                List<UUID> ids = events.stream()
+                                .map(event -> event.id())
+                                .toList();
+
+                assertEquals(2, events.size());
+
+                assertTrue(ids.contains(firstEvent.getId()));
+                assertTrue(ids.contains(secondEvent.getId()));
+
+                assertFalse(ids.contains(privateEvent.getId()));
+        }
+
+        @Test
+        void shouldListMostRecentEventsFirst() {
+                User host = createHost("Anfitrião");
+
+                Event older = createTestEvent(
+                                host, "Evento antigo", null, null, null);
+
+                Event newer = createTestEvent(
+                                host, "Evento recente", null, null, null);
+
+                jdbcTemplate.update(
+                                """
+                                                UPDATE events
+                                                SET created_at = CURRENT_TIMESTAMP - INTERVAL '1 day'
+                                                WHERE id = ?
+                                                """,
+                                older.getId());
+
+                entityManager.clear();
+
+                List<EventSummaryResponse> events = eventService.listMyEvents(host.getEmail());
+
+                assertEquals(2, events.size());
+                assertEquals(newer.getId(), events.get(0).id());
+                assertEquals(older.getId(), events.get(1).id());
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenHostHasNoEvents() {
+                User host = createHost("Anfitrião sem eventos");
+
+                List<EventSummaryResponse> events = eventService.listMyEvents(host.getEmail());
+
+                assertNotNull(events);
+                assertTrue(events.isEmpty());
+        }
+
+        @ParameterizedTest
+        @CsvSource(value = {
+                        "NONE, NULL, NULL",
+                        "MINIMUM, 50.00, NULL",
+                        "MAXIMUM, NULL, 100.00",
+                        "RANGE, 50.00, 100.00"
+        }, nullValues = "NULL")
+        void shouldResolveBudgetModeWhenListingEvents(
+                        BudgetMode mode,
+                        BigDecimal min,
+                        BigDecimal max) {
+                User host = createHost("Anfitrião");
+
+                createTestEvent(
+                                host,
+                                "Amigo secreto",
+                                null,
+                                min,
+                                max);
+
+                entityManager.clear();
+
+                var events = eventService.listMyEvents(host.getEmail());
+
+                assertEquals(1, events.size());
+
+                var event = events.getFirst();
+
+                assertEquals(mode, event.budgetMode());
+                assertEquals(min, event.budgetMin());
+                assertEquals(max, event.budgetMax());
+        }
+
+        @Test
+        void shouldReturnProtectedCoverUrl() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host,
+                                "Evento com capa",
+                                "events/covers/test-image.png",
+                                null,
+                                null);
+
+                var events = eventService.listMyEvents(host.getEmail());
+
+                assertEquals(1, events.size());
+
+                assertEquals(
+                                "/api/events/" + event.getId() + "/cover",
+                                events.getFirst().coverUrl());
+        }
+
+        @Test
+        void shouldReturnNullCoverUrlWhenEventHasNoCover() {
+                User host = createHost("Anfitrião");
+
+                createTestEvent(
+                                host,
+                                "Evento sem capa",
+                                null,
+                                null,
+                                null);
+
+                var events = eventService.listMyEvents(host.getEmail());
+
+                assertEquals(1, events.size());
+                assertNull(events.getFirst().coverUrl());
+        }
 }
