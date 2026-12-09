@@ -73,251 +73,27 @@
   min-width: 0;
 }
 
-// Formulário
+// Botão da tela de sucesso
 
-form {
-  display: grid;
-  gap: 0;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-secondary-light);
-}
-
-.form-card {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--color-border);
-
-  &:first-child {
-    padding-top: 0;
-  }
-}
-
-.section-header {
-  h2 {
-    font-size: 1.125rem;
-    font-weight: 700;
-  }
-
-  p {
-    margin-top: 4px;
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-xs);
-    line-height: 1.5;
-  }
-}
-
-.form-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-
-  label {
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-  }
-
-  input,
-  textarea,
-  select {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    min-height: 48px;
-    padding: 12px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font: inherit;
-    font-size: 16px;
-
-    &:focus {
-      outline: 2px solid var(--color-primary);
-      outline-offset: 1px;
-    }
-
-    &.ng-invalid.ng-touched {
-      border-color: var(--color-error);
-    }
-  }
-
-  textarea {
-    min-height: 88px;
-    resize: vertical;
-  }
-}
-
-.character-count {
-  text-align: right;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
-}
-
-// Orçamento
-
-.budget-fields {
-  display: grid;
-  gap: 12px;
-
-  &:empty {
-    display: none;
-  }
-}
-
-// Upload da capa
-
-.cover-upload {
-  display: grid;
-  gap: 12px;
-}
-
-.cover-preview-box {
-  display: grid;
-  place-items: center;
-  min-height: 88px;
-  max-height: 128px;
-  overflow: hidden;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-light);
-
-  img {
-    display: block;
-    width: 100%;
-    height: 128px;
-    object-fit: cover;
-  }
-}
-
-.cover-placeholder {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 12px;
-  text-align: center;
-
-  span {
-    font-size: 1.5rem;
-  }
-
-  strong {
-    font-size: var(--font-size-sm);
-    color: var(--color-secondary);
-  }
-
-  small {
-    font-size: var(--font-size-xs);
-    color: var(--color-text-secondary);
-  }
-}
-
-.cover-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-// Informações complementares
-
-.soft-info,
-.host-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
-
-  p {
-    color: var(--color-text-secondary);
-  }
-}
-
-.host-note {
-  padding: 16px 0;
-
-  strong {
-    color: var(--color-secondary);
-  }
-}
-
-// Botões
-
-.primary-button,
-.secondary-button,
-.ghost-danger-button {
+.primary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 48px;
   padding: 10px 16px;
+  border: none;
   border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-}
 
-.primary-button {
-  border: none;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-
-  &:hover:not(:disabled) {
+  &:hover {
     background: var(--color-primary-hover);
   }
-
-  &:disabled {
-    opacity: 0.6;
-  }
-}
-
-.secondary-button {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-secondary);
-}
-
-.ghost-danger-button {
-  border: none;
-  background: transparent;
-  color: var(--color-error);
-}
-
-.form-actions {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 8px;
-  margin-top: 8px;
-
-  a {
-    border: none;
-  }
-}
-
-// Feedback e validação
-
-.field-error {
-  font-size: var(--font-size-xs);
-  color: var(--color-error);
-}
-
-.error-message,
-.feedback-message {
-  margin-bottom: 12px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-}
-
-.error-message {
-  color: var(--color-error);
-  background: var(--color-error-light);
 }
 
 // Tela de sucesso
@@ -408,19 +184,6 @@ form {
 @media (min-width: 600px) {
   .event-create-page {
     padding: 24px;
-  }
-
-  form {
-    padding: 24px;
-  }
-
-  .budget-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .form-actions {
-    flex-direction: row;
-    justify-content: flex-end;
   }
 
   .creation-success {

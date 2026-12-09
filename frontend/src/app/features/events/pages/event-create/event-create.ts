@@ -3,23 +3,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { EventPreview } from '../../components/event-preview/event-preview';
 import { EventService } from '../../services/event.service';
-
-import { CreateEventRequest, CreateEventResponse } from '../../models/event.model';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-  FormControl,
-} from '@angular/forms';
-
+import { EventFormFields } from '../../components/event-form-fields/event-form-fields';
+import { CreateEventResponse } from '../../models/event.model';
+import { NonNullableFormBuilder } from '@angular/forms';
+import { getToday, createEventForm, buildEventRequest } from '../../utils/event-form';
 import { RouterLink } from '@angular/router';
-
-import { BudgetMode } from '../../models/event.model';
 
 @Component({
   selector: 'app-event-create',
-  imports: [ReactiveFormsModule, RouterLink, EventPreview],
+  imports: [RouterLink, EventPreview, EventFormFields],
   templateUrl: './event-create.html',
   styleUrl: './event-create.scss',
 })
@@ -31,12 +23,7 @@ export class EventCreate implements OnDestroy {
   readonly coverError = signal('');
   readonly errorMessage = signal('');
 
-  readonly today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
+  readonly today = getToday();
 
   private handleCreationError(error: HttpErrorResponse): void {
     switch (error.status) {
@@ -64,55 +51,7 @@ export class EventCreate implements OnDestroy {
         this.errorMessage.set('Não foi possível criar o evento. Tente novamente.');
     }
   }
-  readonly form = this.fb.group(
-    {
-      name: ['', [Validators.required, Validators.maxLength(120), Validators.pattern(/\S/)]],
-
-      description: ['', [Validators.maxLength(1000)]],
-
-      exchangeDate: [
-        '',
-        [
-          (control: AbstractControl) =>
-            control.value && control.value < this.today ? { pastDate: true } : null,
-        ],
-      ],
-
-      budgetMode: this.fb.control<BudgetMode | ''>('', Validators.required),
-
-      budgetMin: new FormControl<number | null>(null),
-
-      budgetMax: new FormControl<number | null>(null),
-    },
-    {
-      validators: (group: AbstractControl) => {
-        const mode = group.get('budgetMode')?.value;
-        const min = group.get('budgetMin')?.value;
-        const max = group.get('budgetMax')?.value;
-
-        const validAmount = (value: number | null) =>
-          value !== null &&
-          Number.isFinite(value) &&
-          value >= 0 &&
-          value <= 9999999999.99 &&
-          /^\d+(\.\d{1,2})?$/.test(String(value));
-
-        if ((mode === 'MINIMUM' || mode === 'RANGE') && !validAmount(min)) {
-          return { invalidMinimum: true };
-        }
-
-        if ((mode === 'MAXIMUM' || mode === 'RANGE') && !validAmount(max)) {
-          return { invalidMaximum: true };
-        }
-
-        if (mode === 'RANGE' && max < min) {
-          return { invalidRange: true };
-        }
-
-        return null;
-      },
-    },
-  );
+  readonly form = createEventForm(this.fb, this.today);
 
   get showMinimum(): boolean {
     const mode = this.form.controls.budgetMode.value;
@@ -182,24 +121,14 @@ export class EventCreate implements OnDestroy {
 
     if (this.form.invalid || this.coverError()) {
       this.errorMessage.set('Confira os campos antes de continuar.');
-
       return;
     }
 
-    const values = this.form.getRawValue();
+    const request = buildEventRequest(this.form);
 
-    if (!values.budgetMode) {
+    if (!request) {
       return;
     }
-
-    const request: CreateEventRequest = {
-      name: values.name.trim(),
-      description: values.description.trim() || null,
-      exchangeDate: values.exchangeDate || null,
-      budgetMode: values.budgetMode,
-      budgetMin: this.showMinimum ? values.budgetMin : null,
-      budgetMax: this.showMaximum ? values.budgetMax : null,
-    };
 
     this.submitting.set(true);
     this.form.disable();
