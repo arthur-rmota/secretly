@@ -82,4 +82,40 @@ describe('ParticipantService', () => {
 
     expect(await result).toEqual(session);
   });
+  it('should request CSRF before recovering guest access', async () => {
+    const token = 'a'.repeat(43);
+
+    const session = {
+      participantId: 'participant-123',
+      name: 'Arthur',
+      inviteCode: 'invite-123',
+      eventName: 'Amigo secreto',
+      eventStatus: 'OPEN',
+    };
+
+    const result = firstValueFrom(service.recoverAccess(token));
+
+    const csrf = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrf.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/guest/recover');
+
+    csrf.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const request = httpTesting.expectOne('/api/guest/recover');
+
+    expect(request.request.method).toBe('POST');
+
+    expect(request.request.body).toEqual({
+      accessToken: token,
+    });
+
+    request.flush(session);
+
+    expect(await result).toEqual(session);
+  });
 });

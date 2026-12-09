@@ -846,4 +846,113 @@ class EventControllerTest {
 
                 verifyNoInteractions(eventService);
         }
+
+        private MockHttpServletRequestBuilder recoverWithCsrf()
+                        throws Exception {
+
+                Cookie csrfCookie = mockMvc
+                                .perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                return post("/api/guest/recover")
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                .contentType(MediaType.APPLICATION_JSON);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRecoverGuestAndRestoreCookie() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                String token = "a".repeat(43);
+
+                when(participantService.recoverAccess(token))
+                                .thenReturn(new GuestSessionResponse(
+                                                participantId,
+                                                "Arthur",
+                                                inviteCode,
+                                                "Amigo secreto",
+                                                EventStatus.OPEN));
+
+                mockMvc.perform(
+                                recoverWithCsrf()
+                                                .content("""
+                                                                {"accessToken":"%s"}
+                                                                """.formatted(token)))
+                                .andExpect(status().isOk())
+                                .andExpect(cookie().value("SECRETLY_GUEST", token))
+                                .andExpect(cookie().httpOnly("SECRETLY_GUEST", true))
+                                .andExpect(cookie().path(
+                                                "SECRETLY_GUEST",
+                                                "/api/guest/" + inviteCode))
+                                .andExpect(cookie().maxAge(
+                                                "SECRETLY_GUEST",
+                                                90 * 24 * 60 * 60))
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"))
+                                .andExpect(jsonPath("$.participantId")
+                                                .value(participantId.toString()))
+                                .andExpect(jsonPath("$.inviteCode")
+                                                .value(inviteCode.toString()))
+                                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                                .andExpect(jsonPath("$.accessTokenHash").doesNotExist());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectRecoveryWithInvalidTokenFormat()
+                        throws Exception {
+
+                mockMvc.perform(
+                                recoverWithCsrf()
+                                                .content("""
+                                                                {"accessToken":"invalid-token"}
+                                                                """))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(cookie().doesNotExist("SECRETLY_GUEST"));
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectRecoveryWithUnknownToken()
+                        throws Exception {
+
+                String token = "a".repeat(43);
+
+                when(participantService.recoverAccess(token))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED));
+
+                mockMvc.perform(
+                                recoverWithCsrf()
+                                                .content("""
+                                                                {"accessToken":"%s"}
+                                                                """.formatted(token)))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(cookie().doesNotExist("SECRETLY_GUEST"));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectRecoveryWithoutCsrf() throws Exception {
+
+                mockMvc.perform(
+                                post("/api/guest/recover")
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"accessToken":"%s"}
+                                                                """.formatted("a".repeat(43))))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(participantService);
+        }
 }

@@ -1052,4 +1052,113 @@ class EventServiceTest {
                                 HttpStatus.UNAUTHORIZED,
                                 exception.getStatusCode());
         }
+
+        @Test
+        void shouldRecoverExistingGuestWithoutCreatingParticipant() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var participant = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                entityManager.flush();
+                entityManager.clear();
+
+                long before = participantRepository.count();
+
+                var session = participantService.recoverAccess(
+                                participant.accessToken());
+
+                var secondSession = participantService.recoverAccess(
+                                participant.accessToken());
+
+                assertEquals(
+                                participant.participantId(),
+                                session.participantId());
+
+                assertEquals(session, secondSession);
+                assertEquals("Arthur", session.name());
+                assertEquals(event.getInviteCode(), session.inviteCode());
+
+                assertEquals(before, participantRepository.count());
+        }
+
+        @Test
+        void shouldRejectRecoveryWithUnknownToken() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.recoverAccess(
+                                                GuestAccessToken.generate()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectRecoveryOfRemovedParticipant() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var participant = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                participantRepository.deleteById(
+                                participant.participantId());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.recoverAccess(
+                                                participant.accessToken()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "REGISTRATION_CLOSED",
+                        "DRAWN",
+                        "CLOSED"
+        })
+        void shouldRecoverGuestRegardlessOfEventStatus(
+                        EventStatus status) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var participant = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                entityManager.flush();
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var session = participantService.recoverAccess(
+                                participant.accessToken());
+
+                assertEquals(
+                                participant.participantId(),
+                                session.participantId());
+
+                assertEquals(status, session.eventStatus());
+        }
 }
