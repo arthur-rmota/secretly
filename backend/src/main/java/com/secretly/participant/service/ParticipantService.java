@@ -9,7 +9,9 @@ import com.secretly.participant.dto.JoinEventResponse;
 import com.secretly.participant.entity.Participant;
 import com.secretly.participant.repository.ParticipantRepository;
 import com.secretly.participant.security.GuestAccessToken;
-
+import java.util.List;
+import java.util.Comparator;
+import com.secretly.participant.dto.ParticipantSummaryResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -143,5 +145,29 @@ public class ParticipantService {
                 Participant participant = requireGuest(accessToken);
 
                 return toGuestSessionResponse(participant);
+        }
+
+        @Transactional(readOnly = true)
+        public List<ParticipantSummaryResponse> listByEvent(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = eventRepository
+                                .findByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                return participantRepository
+                                .findAllByEvent_IdOrderByCreatedAtAscIdAsc(
+                                                event.getId())
+                                .stream()
+                                .sorted(Comparator.comparing(
+                                                participant -> participant.getUser() == null))
+                                .map(participant -> new ParticipantSummaryResponse(
+                                                participant.getId(),
+                                                participant.getName(),
+                                                participant.getUser() != null))
+                                .toList();
         }
 }

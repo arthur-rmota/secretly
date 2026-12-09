@@ -1,5 +1,6 @@
 package com.secretly.participant.repository;
 
+import java.util.List;
 import com.secretly.participant.entity.Participant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
@@ -9,4 +10,7 @@ public interface ParticipantRepository
                 extends JpaRepository<Participant, UUID> {
         Optional<Participant> findByAccessTokenHash(
                         String accessTokenHash);
+
+        List<Participant> findAllByEvent_IdOrderByCreatedAtAscIdAsc(
+                        UUID eventId);
 }
