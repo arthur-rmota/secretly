@@ -180,18 +180,11 @@ describe('ParticipantService', () => {
 
     expect(await result).toEqual(participant);
   });
-  it('should request CSRF before renaming a participant', async () => {
-    const participant = {
-      id: 'participant-123',
-      name: 'Felipe',
-      host: false,
-    };
 
-    const url = '/api/events/event-123/participants/participant-123/name';
+  it('should request CSRF before removing a participant', async () => {
+    const url = '/api/events/event-123/participants/participant-456';
 
-    const result = firstValueFrom(
-      service.updateName('event-123', 'participant-123', { name: 'Felipe' }),
-    );
+    const result = firstValueFrom(service.remove('event-123', 'participant-456'));
 
     const csrf = httpTesting.expectOne('/api/auth/csrf');
 
@@ -206,11 +199,13 @@ describe('ParticipantService', () => {
 
     const request = httpTesting.expectOne(url);
 
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ name: 'Felipe' });
+    expect(request.request.method).toBe('DELETE');
 
-    request.flush(participant);
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
 
-    expect(await result).toEqual(participant);
+    expect(await result).toBeNull();
   });
 });

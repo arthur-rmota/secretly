@@ -114,7 +114,7 @@ export class ParticipantList implements OnInit {
   saveName(dialog: HTMLDialogElement): void {
     const participant = this.selectedParticipant();
 
-    if (!participant || !this.canEdit() || this.saving()) {
+    if (!participant || !this.canEdit() || this.saving() || this.removing()) {
       return;
     }
 

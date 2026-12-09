@@ -11,6 +11,7 @@ describe('ParticipantList', () => {
   const participantServiceMock = {
     listByEvent: vi.fn(),
     updateName: vi.fn(),
+    remove: vi.fn(),
   };
 
   const authServiceMock = {
@@ -21,6 +22,7 @@ describe('ParticipantList', () => {
     participantServiceMock.listByEvent.mockReset();
     participantServiceMock.updateName.mockReset();
     authServiceMock.clearSession.mockReset();
+    participantServiceMock.remove.mockReset();
 
     participantServiceMock.listByEvent.mockReturnValue(
       of([
@@ -249,5 +251,122 @@ describe('ParticipantList', () => {
     expect(participantServiceMock.updateName).not.toHaveBeenCalled();
 
     expect(component.editError()).toBe('Informe um nome válido.');
+  });
+  it('should remove a guest and update the participant list', async () => {
+    participantServiceMock.listByEvent.mockReturnValue(
+      of([
+        {
+          id: 'participant-123',
+          name: 'Arthur',
+          host: true,
+        },
+        {
+          id: 'participant-456',
+          name: 'Felipe',
+          host: false,
+        },
+      ]),
+    );
+
+    participantServiceMock.remove.mockReturnValue(of(undefined));
+
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', 'OPEN');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('.remove-dialog') as HTMLDialogElement;
+
+    Object.defineProperty(dialog, 'showModal', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    Object.defineProperty(dialog, 'close', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    fixture.nativeElement.querySelector('.remove-button').click();
+
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.participantToRemove()?.name).toBe('Felipe');
+
+    dialog.querySelector<HTMLButtonElement>('.danger-button')!.click();
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantServiceMock.remove).toHaveBeenCalledWith('event-123', 'participant-456');
+
+    expect(dialog.close).toHaveBeenCalled();
+
+    expect(fixture.nativeElement.querySelectorAll('.participant-item').length).toBe(1);
+
+    expect(fixture.nativeElement.querySelector('.participants-count').textContent).toContain(
+      '1 participante',
+    );
+
+    expect(fixture.componentInstance.removing()).toBe(false);
+  });
+  it('should not allow removing the host', async () => {
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', 'OPEN');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.remove-button')).toBeNull();
+
+    const component = fixture.componentInstance;
+
+    component.participantToRemove.set({
+      id: 'participant-123',
+      name: 'Arthur',
+      host: true,
+    });
+
+    const dialog = {
+      close: vi.fn(),
+    } as unknown as HTMLDialogElement;
+
+    component.removeParticipant(dialog);
+
+    expect(participantServiceMock.remove).not.toHaveBeenCalled();
+  });
+  it.each([
+    { status: 'OPEN', allowed: true },
+    { status: 'REGISTRATION_CLOSED', allowed: true },
+    { status: 'DRAWN', allowed: false },
+    { status: 'CLOSED', allowed: false },
+  ])('should respect removal permissions for $status', async ({ status, allowed }) => {
+    participantServiceMock.listByEvent.mockReturnValue(
+      of([
+        {
+          id: 'participant-456',
+          name: 'Felipe',
+          host: false,
+        },
+      ]),
+    );
+
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', status);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(Boolean(fixture.nativeElement.querySelector('.remove-button'))).toBe(allowed);
   });
 });

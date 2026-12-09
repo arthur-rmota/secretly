@@ -1381,4 +1381,180 @@ class EventServiceTest {
                                 HttpStatus.NOT_FOUND,
                                 exception.getStatusCode());
         }
+
+        @Test
+        void shouldRemoveGuestAndInvalidatePrivateAccess() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                participantService.remove(
+                                host.getEmail(),
+                                event.getId(),
+                                guest.participantId());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                assertFalse(
+                                participantRepository.existsById(
+                                                guest.participantId()));
+
+                var newGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                assertNotEquals(
+                                guest.participantId(),
+                                newGuest.participantId());
+
+                assertNotEquals(
+                                guest.accessToken(),
+                                newGuest.accessToken());
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.recoverAccess(
+                                                guest.accessToken()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectHostRemoval() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                Participant participant = participantRepository
+                                .saveAndFlush(
+                                                new Participant(event, host, "Anfitrião"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.remove(
+                                                host.getEmail(),
+                                                event.getId(),
+                                                participant.getId()));
+
+                assertEquals(
+                                HttpStatus.CONFLICT,
+                                exception.getStatusCode());
+
+                assertTrue(
+                                participantRepository.existsById(
+                                                participant.getId()));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN, true",
+                        "REGISTRATION_CLOSED, true",
+                        "DRAWN, false",
+                        "CLOSED, false"
+        })
+        void shouldRespectEventStatusWhenRemoving(
+                        EventStatus status,
+                        boolean allowed) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                entityManager.flush();
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                if (allowed) {
+                        participantService.remove(
+                                        host.getEmail(),
+                                        event.getId(),
+                                        guest.participantId());
+
+                        entityManager.flush();
+
+                        assertFalse(
+                                        participantRepository.existsById(
+                                                        guest.participantId()));
+                } else {
+                        var exception = assertThrows(
+                                        ResponseStatusException.class,
+                                        () -> participantService.remove(
+                                                        host.getEmail(),
+                                                        event.getId(),
+                                                        guest.participantId()));
+
+                        assertEquals(
+                                        HttpStatus.CONFLICT,
+                                        exception.getStatusCode());
+                }
+        }
+
+        @Test
+        void shouldRejectRemovalByAnotherHost() {
+                User owner = createHost("Proprietário");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.remove(
+                                                otherHost.getEmail(),
+                                                event.getId(),
+                                                guest.participantId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectRemovalFromAnotherEvent() {
+                User host = createHost("Anfitrião");
+
+                Event firstEvent = createTestEvent(
+                                host, "Primeiro evento", null, null, null);
+
+                Event secondEvent = createTestEvent(
+                                host, "Segundo evento", null, null, null);
+
+                var guest = participantService.join(
+                                secondEvent.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.remove(
+                                                host.getEmail(),
+                                                firstEvent.getId(),
+                                                guest.participantId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
 }

@@ -1123,4 +1123,80 @@ class EventControllerTest {
 
                 verifyNoInteractions(participantService);
         }
+
+        private MockHttpServletRequestBuilder removeWithCsrf(
+                        UUID eventId,
+                        UUID participantId) throws Exception {
+
+                Cookie csrfCookie = mockMvc
+                                .perform(get("/api/auth/csrf"))
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                return delete(
+                                "/api/events/{eventId}/participants/{participantId}",
+                                eventId,
+                                participantId)
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue());
+        }
+
+        @Test
+        void shouldRemoveParticipant() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                mockMvc.perform(
+                                removeWithCsrf(eventId, participantId))
+                                .andExpect(status().isNoContent())
+                                .andExpect(content().string(""));
+
+                verify(participantService).remove(
+                                EMAIL,
+                                eventId,
+                                participantId);
+        }
+
+        @Test
+        void shouldRejectRemovalWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                delete(
+                                                "/api/events/{eventId}/participants/{participantId}",
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID()))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousRemoval() throws Exception {
+                mockMvc.perform(
+                                removeWithCsrf(
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID()))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        void shouldRejectRemovalWhenEventStatusConflicts()
+                        throws Exception {
+
+                UUID eventId = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                doThrow(new ResponseStatusException(HttpStatus.CONFLICT))
+                                .when(participantService)
+                                .remove(EMAIL, eventId, participantId);
+
+                mockMvc.perform(
+                                removeWithCsrf(eventId, participantId))
+                                .andExpect(status().isConflict());
+        }
 }
