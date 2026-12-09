@@ -143,4 +143,8 @@ public class Event {
     public void updateCover(String coverImageKey) {
         this.coverImageKey = coverImageKey;
     }
+
+    public void close() {
+        this.status = EventStatus.CLOSED;
+    }
 }

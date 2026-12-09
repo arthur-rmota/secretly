@@ -378,4 +378,30 @@ public class EventService {
 
                 return first.compareTo(second) == 0;
         }
+
+        @Transactional
+        public EventSummaryResponse close(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getStatus() == EventStatus.CLOSED) {
+                        return toSummaryResponse(event);
+                }
+
+                if (event.getStatus() != EventStatus.DRAWN) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "O evento só pode ser encerrado após o sorteio.");
+                }
+
+                event.close();
+
+                return toSummaryResponse(event);
+        }
 }
