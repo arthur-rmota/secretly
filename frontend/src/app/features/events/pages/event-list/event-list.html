@@ -1,5 +1,4 @@
 <main class="events-page">
-
   <header class="topbar">
     <div class="brand">
       <svg
@@ -45,18 +44,13 @@
   </header>
 
   <div class="page-content">
-
     <section class="events-header">
       <div class="welcome">
-        <p class="greeting">
-          Olá{{ firstName ? ', ' + firstName : '' }}!
-        </p>
+        <p class="greeting">Olá{{ firstName ? ', ' + firstName : '' }}!</p>
 
         <h1>Meus eventos</h1>
 
-        <p class="subtitle">
-          Compartilhe momentos. Surpreenda pessoas.
-        </p>
+        <p class="subtitle">Compartilhe momentos. Surpreenda pessoas.</p>
       </div>
 
       <a routerLink="/eventos/novo" class="create-button">
@@ -82,26 +76,39 @@
     }
 
     <section class="events-section">
-
       <header class="section-header">
         <h2>Seus amigos secretos</h2>
 
-        <span>
-          {{ events().length }}
-          {{ events().length === 1 ? 'evento' : 'eventos' }}
-        </span>
+        @if (!loading() && !listError()) {
+          <span>
+            {{ events().length }}
+            {{ events().length === 1 ? 'evento' : 'eventos' }}
+          </span>
+        }
       </header>
 
-      @if (events().length > 0) {
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Carregando seus eventos...</p>
+        </div>
+      } @else if (listError()) {
+        <div class="list-error-state">
+          <h3>Algo deu errado</h3>
 
+          <p role="alert">{{ listError() }}</p>
+
+          <button type="button" class="retry-button" (click)="loadEvents()">
+            Tentar novamente
+          </button>
+        </div>
+      } @else if (events().length > 0) {
         <div class="events-grid">
           @for (event of events(); track event.id) {
             <app-event-card [event]="event" />
           }
         </div>
-
       } @else {
-
         <div class="empty-state">
           <div class="empty-icon">
             <svg
@@ -122,19 +129,10 @@
 
           <h3>Toda surpresa começa em algum lugar.</h3>
 
-          <p>
-            Crie seu primeiro amigo secreto e reúna
-            pessoas especiais.
-          </p>
+          <p>Crie seu primeiro amigo secreto e reúna pessoas especiais.</p>
 
-          <a
-            routerLink="/eventos/novo"
-            class="empty-action"
-          >
-            Criar meu primeiro evento
-          </a>
+          <a routerLink="/eventos/novo" class="empty-action"> Criar meu primeiro evento </a>
         </div>
-
       }
     </section>
   </div>

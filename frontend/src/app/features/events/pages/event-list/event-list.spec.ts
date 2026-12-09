@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { EventList } from './event-list';
 import { AuthService } from '../../../auth/services/auth.service';
+import { EventService } from '../../services/event.service';
 
 describe('EventList', () => {
   let fixture: ComponentFixture<EventList>;
@@ -13,7 +14,12 @@ describe('EventList', () => {
 
   const authServiceMock = {
     logout: vi.fn(),
+    clearSession: vi.fn(),
     currentUser: signal(null),
+  };
+
+  const eventServiceMock = {
+    listMyEvents: vi.fn(),
   };
 
   const routerMock = {
@@ -21,6 +27,9 @@ describe('EventList', () => {
   };
 
   beforeEach(async () => {
+    authServiceMock.clearSession.mockReset();
+    eventServiceMock.listMyEvents.mockReset();
+    eventServiceMock.listMyEvents.mockReturnValue(of([]));
     authServiceMock.logout.mockReset();
     routerMock.navigateByUrl.mockReset();
     routerMock.navigateByUrl.mockResolvedValue(true);
@@ -32,6 +41,10 @@ describe('EventList', () => {
         {
           provide: AuthService,
           useValue: authServiceMock,
+        },
+        {
+          provide: EventService,
+          useValue: eventServiceMock,
         },
       ],
     }).compileComponents();

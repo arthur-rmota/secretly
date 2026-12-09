@@ -224,10 +224,7 @@
 
 @media (min-width: 1024px) {
   .topbar {
-    padding-inline: max(
-      32px,
-      calc((100% - 1056px) / 2)
-    );
+    padding-inline: max(32px, calc((100% - 1056px) / 2));
   }
 
   .page-content {
@@ -241,5 +238,61 @@
   .events-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 24px;
+  }
+}
+
+.loading-state,
+.list-error-state {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 40px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: center;
+
+  p {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+  }
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--color-secondary-light);
+  border-top-color: var(--color-secondary);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+.list-error-state h3 {
+  font-size: var(--font-size-lg);
+}
+
+.retry-button {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+
+  &:hover {
+    background: var(--color-primary-light);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
   }
 }

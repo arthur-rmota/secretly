@@ -77,7 +77,7 @@ export class AuthService {
     );
   }
 
-  private clearSession(): void {
+  clearSession(): void {
     this.state.set({
       status: 'anonymous',
       user: null,
