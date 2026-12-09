@@ -7,7 +7,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -55,8 +54,9 @@ public class SecurityConfig {
 
                                                 .anyRequest().authenticated())
 
-                                .formLogin(AbstractHttpConfigurer::disable)
-                                .httpBasic(AbstractHttpConfigurer::disable)
+                                .formLogin(form -> form.disable())
+                                .httpBasic(basic -> basic.disable())
+
                                 .logout(logout -> logout
                                                 .logoutUrl("/api/auth/logout")
                                                 .invalidateHttpSession(true)
@@ -65,7 +65,7 @@ public class SecurityConfig {
                                                 .logoutSuccessHandler(
                                                                 new HttpStatusReturningLogoutSuccessHandler(
                                                                                 HttpStatus.NO_CONTENT)))
-                                .requestCache(AbstractHttpConfigurer::disable)
+                                .requestCache(cache -> cache.disable())
 
                                 .exceptionHandling(exceptions -> exceptions
                                                 .authenticationEntryPoint(
