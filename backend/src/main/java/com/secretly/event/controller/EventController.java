@@ -34,6 +34,17 @@ public class EventController {
                                 .body(eventService.listMyEvents(principal.getName()));
         }
 
+        @GetMapping("/{eventId}")
+        public ResponseEntity<EventSummaryResponse> getDetails(
+                        Principal principal,
+                        @PathVariable UUID eventId) {
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.getDetails(
+                                                principal.getName(),
+                                                eventId));
+        }
+
         @GetMapping("/{eventId}/cover")
         public ResponseEntity<byte[]> getCover(
                         Principal principal,
