@@ -1,0 +1,115 @@
+<div class="details-content">
+
+  <section class="event-overview">
+
+    <div class="event-cover">
+      @if (coverUrl(); as url) {
+        <img
+          [src]="url"
+          alt=""
+          (error)="onCoverError(url)"
+        />
+      } @else {
+        <div class="default-cover" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="8" width="18" height="4" rx="1" />
+            <path d="M5 12v9h14v-9M12 8v13" />
+            <path d="M12 8H7a2.5 2.5 0 1 1 2.5-2.5L12 8Z" />
+            <path d="M12 8h5a2.5 2.5 0 1 0-2.5-2.5L12 8Z" />
+          </svg>
+        </div>
+      }
+    </div>
+
+    <div class="event-heading">
+
+      <span
+        class="event-status"
+        [attr.data-status]="event().status"
+      >
+        <span class="status-dot"></span>
+        {{ statusLabel() }}
+      </span>
+
+      <h1>{{ event().name }}</h1>
+
+      <div class="organizer-label">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+
+        Você é o organizador
+      </div>
+
+    </div>
+  </section>
+
+  <section class="information-grid" aria-label="Informações do evento">
+
+    <div class="information-card">
+      <div class="information-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 10h18" />
+        </svg>
+      </div>
+
+      <span class="information-label">Data da troca</span>
+
+      <strong>{{ exchangeDateLabel() }}</strong>
+    </div>
+
+    <div class="information-card">
+      <div class="information-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="5" width="18" height="15" rx="2" />
+          <path d="M3 9h18M16 15h2" />
+        </svg>
+      </div>
+
+      <span class="information-label">Orçamento</span>
+
+      <strong>{{ budgetLabel() }}</strong>
+    </div>
+
+  </section>
+
+  <section class="description-card">
+    <h2>Sobre o evento</h2>
+
+    <p>{{ event().description || 'Nenhuma descrição adicionada.' }}</p>
+  </section>
+
+</div>
