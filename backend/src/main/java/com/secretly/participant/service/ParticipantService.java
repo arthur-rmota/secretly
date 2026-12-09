@@ -19,19 +19,28 @@ import org.springframework.web.server.ResponseStatusException;
 import com.secretly.participant.dto.UpdateParticipantNameRequest;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Propagation;
+import com.secretly.wish.repository.WishRepository;
+import com.secretly.wish.entity.Wish;
+import com.secretly.common.storage.ImageStorageService;
 
 @Service
 public class ParticipantService {
 
         private final ParticipantRepository participantRepository;
         private final EventRepository eventRepository;
+        private final WishRepository wishRepository;
+        private final ImageStorageService imageStorageService;
 
         public ParticipantService(
                         ParticipantRepository participantRepository,
-                        EventRepository eventRepository) {
+                        EventRepository eventRepository,
+                        WishRepository wishRepository,
+                        ImageStorageService imageStorageService) {
 
                 this.participantRepository = participantRepository;
                 this.eventRepository = eventRepository;
+                this.wishRepository = wishRepository;
+                this.imageStorageService = imageStorageService;
         }
 
         @Transactional
@@ -247,6 +256,16 @@ public class ParticipantService {
                         throw new ResponseStatusException(
                                         HttpStatus.CONFLICT,
                                         "O anfitrião não pode ser removido do evento.");
+                }
+                for (Wish wish : wishRepository
+                                .findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
+                                                participant.getId())) {
+
+                        String imageKey = wish.getImageKey();
+
+                        if (imageKey != null) {
+                                imageStorageService.deleteAfterCommit(imageKey);
+                        }
                 }
 
                 participantRepository.delete(participant);
