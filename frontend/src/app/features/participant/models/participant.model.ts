@@ -22,3 +22,6 @@ export interface ParticipantSummary {
   name: string;
   host: boolean;
 }
+export interface UpdateParticipantNameRequest {
+  name: string;
+}

@@ -36,8 +36,8 @@
           @if (view.event.status === 'OPEN') {
             <app-event-invite [eventId]="view.event.id" />
           }
-          
-          <app-participant-list [eventId]="view.event.id" />
+
+          <app-participant-list [eventId]="view.event.id" [eventStatus]="view.event.status" />
 
           <!-- Evento encerrado -->
           @if (view.event.status === 'CLOSED') {

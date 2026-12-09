@@ -4,6 +4,7 @@ import { GuestSessionResponse } from '../models/participant.model';
 import { Observable, switchMap } from 'rxjs';
 import { ParticipantSummary } from '../models/participant.model';
 import { JoinEventRequest, JoinEventResponse } from '../models/participant.model';
+import { UpdateParticipantNameRequest } from '../models/participant.model';
 
 @Injectable({
   providedIn: 'root',
@@ -39,5 +40,21 @@ export class ParticipantService {
     return this.http.get<ParticipantSummary[]>(
       `/api/events/${encodeURIComponent(eventId)}/participants`,
     );
+  }
+  updateName(
+    eventId: string,
+    participantId: string,
+    request: UpdateParticipantNameRequest,
+  ): Observable<ParticipantSummary> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.patch<ParticipantSummary>(
+            `/api/events/${encodeURIComponent(eventId)}/participants/${encodeURIComponent(participantId)}/name`,
+            request,
+          ),
+        ),
+      );
   }
 }
