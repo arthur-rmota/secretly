@@ -11,7 +11,10 @@ import com.secretly.participant.repository.ParticipantRepository;
 import java.util.UUID;
 import com.secretly.user.entity.User;
 import com.secretly.user.repository.UserRepository;
+import com.secretly.event.dto.EventSummaryResponse;
+import com.secretly.event.enums.BudgetMode;
 
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -174,5 +177,54 @@ public class EventService {
                 return new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
                                 message);
+        }
+
+        private EventSummaryResponse toSummaryResponse(Event event) {
+
+                String coverUrl = event.getCoverImageKey() != null
+                                ? "/api/events/" + event.getId() + "/cover"
+                                : null;
+
+                return new EventSummaryResponse(
+                                event.getId(),
+                                event.getName(),
+                                event.getDescription(),
+                                event.getExchangeDate(),
+                                coverUrl,
+                                resolveBudgetMode(event),
+                                event.getBudgetMin(),
+                                event.getBudgetMax(),
+                                event.getStatus(),
+                                event.getCreatedAt());
+        }
+
+        private BudgetMode resolveBudgetMode(Event event) {
+
+                boolean hasMinimum = event.getBudgetMin() != null;
+                boolean hasMaximum = event.getBudgetMax() != null;
+
+                if (hasMinimum && hasMaximum) {
+                        return BudgetMode.RANGE;
+                }
+
+                if (hasMinimum) {
+                        return BudgetMode.MINIMUM;
+                }
+
+                if (hasMaximum) {
+                        return BudgetMode.MAXIMUM;
+                }
+
+                return BudgetMode.NONE;
+        }
+
+        @Transactional(readOnly = true)
+        public List<EventSummaryResponse> listMyEvents(
+                        String hostEmail) {
+                return eventRepository
+                                .findAllByHost_EmailOrderByCreatedAtDescIdDesc(hostEmail)
+                                .stream()
+                                .map(this::toSummaryResponse)
+                                .toList();
         }
 }
