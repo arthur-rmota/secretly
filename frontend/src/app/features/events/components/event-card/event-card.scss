@@ -1,0 +1,118 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.event-card {
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.event-cover {
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  background: var(--color-secondary);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.default-cover {
+  width: 100%;
+  height: 100%;
+  color: var(--color-surface);
+
+  svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.event-content {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 16px;
+
+  h3 {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+.event-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+
+  &[data-status='OPEN'] {
+    background: var(--color-success-light);
+    color: var(--color-success);
+  }
+
+  &[data-status='REGISTRATION_CLOSED'] {
+    background: var(--color-warning-light);
+    color: var(--color-warning);
+  }
+
+  &[data-status='DRAWN'] {
+    background: var(--color-secondary-light);
+    color: var(--color-secondary);
+  }
+
+  &[data-status='CLOSED'] {
+    background: var(--color-background);
+    color: var(--color-text-secondary);
+  }
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.event-information {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.information-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  span {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 768px) {
+  .event-content {
+    padding: 20px;
+  }
+}

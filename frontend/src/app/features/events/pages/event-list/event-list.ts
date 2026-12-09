@@ -2,13 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-
+import { EventCard } from '../../components/event-card/event-card';
+import { EventSummary } from '../../models/event.model';
 import { AuthService } from '../../../auth/services/auth.service';
 
 @Component({
   selector: 'app-event-list',
   templateUrl: './event-list.html',
-  imports: [RouterLink],
+  imports: [RouterLink, EventCard],
   styleUrl: './event-list.scss',
 })
 export class EventList {
@@ -44,5 +45,13 @@ export class EventList {
     void this.router.navigateByUrl('/login', {
       replaceUrl: true,
     });
+  }
+
+  readonly events = signal<EventSummary[]>([]);
+
+  get firstName(): string {
+    const name = this.currentUser()?.name.trim();
+
+    return name?.split(/\s+/)[0] || '';
   }
 }

@@ -1,14 +1,6 @@
-export type EventStatus =
-  | 'OPEN'
-  | 'REGISTRATION_CLOSED'
-  | 'DRAWN'
-  | 'CLOSED';
+export type EventStatus = 'OPEN' | 'REGISTRATION_CLOSED' | 'DRAWN' | 'CLOSED';
 
-export type BudgetMode =
-  | 'NONE'
-  | 'MINIMUM'
-  | 'MAXIMUM'
-  | 'RANGE';
+export type BudgetMode = 'NONE' | 'MINIMUM' | 'MAXIMUM' | 'RANGE';
 
 export interface CreateEventRequest {
   name: string;
@@ -23,5 +15,12 @@ export interface CreateEventResponse extends CreateEventRequest {
   id: string;
   status: EventStatus;
   hostParticipantId: string;
+  createdAt: string;
+}
+
+export interface EventSummary extends CreateEventRequest {
+  id: string;
+  coverUrl: string | null;
+  status: EventStatus;
   createdAt: string;
 }
