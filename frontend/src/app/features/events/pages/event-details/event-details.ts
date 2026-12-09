@@ -1,15 +1,22 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
-import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
-
+import {
+  catchError,
+  combineLatest,
+  map,
+  of,
+  startWith,
+  Subject,
+  switchMap,
+  finalize,
+  filter,
+  takeUntil,
+} from 'rxjs';
 import { EventService } from '../../services/event.service';
 import { EventSummary } from '../../models/event.model';
 import { AuthService } from '../../../auth/services/auth.service';
-
 import { EventDetailsContent } from '../../components/event-details-content/event-details-content';
 
 type DetailsState =
@@ -31,9 +38,10 @@ export class EventDetails implements OnInit {
   private readonly eventService = inject(EventService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
-
   private readonly retry$ = new Subject<void>();
 
+  readonly closing = signal(false);
+  readonly closeError = signal('');
   readonly state = signal<DetailsState>({
     status: 'loading',
   });
@@ -93,5 +101,60 @@ export class EventDetails implements OnInit {
 
   retry(): void {
     this.retry$.next();
+  }
+  closeEvent(): void {
+    const view = this.state();
+
+    if (view.status !== 'ready' || view.event.status !== 'DRAWN' || this.closing()) {
+      return;
+    }
+
+    const eventId = view.event.id;
+
+    this.closeError.set('');
+    this.closing.set(true);
+
+    this.eventService
+      .close(eventId)
+      .pipe(
+        takeUntil(this.route.paramMap.pipe(filter((params) => params.get('id') !== eventId))),
+
+        takeUntilDestroyed(this.destroyRef),
+
+        finalize(() => this.closing.set(false)),
+      )
+      .subscribe({
+        next: (event) => {
+          this.state.set({
+            status: 'ready',
+            event,
+          });
+        },
+
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.authService.clearSession();
+
+            this.state.set({ status: 'unauthorized' });
+
+            void this.router.navigateByUrl('/login', {
+              replaceUrl: true,
+            });
+
+            return;
+          }
+
+          if (error.status === 404) {
+            this.state.set({ status: 'not-found' });
+            return;
+          }
+
+          this.closeError.set(
+            error.status === 409
+              ? 'O estado do evento mudou. Atualize a página.'
+              : 'Não foi possível encerrar o evento. Tente novamente.',
+          );
+        },
+      });
   }
 }

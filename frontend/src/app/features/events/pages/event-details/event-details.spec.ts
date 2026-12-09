@@ -1,12 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import {
-  ActivatedRoute,
-  convertToParamMap,
-  provideRouter,
-  Router,
-} from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -32,23 +27,21 @@ describe('EventDetails', () => {
 
   const eventServiceMock = {
     getDetails: vi.fn(),
+    close: vi.fn(),
   };
 
   const authServiceMock = {
     clearSession: vi.fn(),
   };
 
-  const params$ = new BehaviorSubject(
-    convertToParamMap({ id: event.id }),
-  );
+  const params$ = new BehaviorSubject(convertToParamMap({ id: event.id }));
 
   beforeEach(async () => {
     eventServiceMock.getDetails.mockReset();
+    eventServiceMock.close.mockReset();
     authServiceMock.clearSession.mockReset();
 
-    params$.next(
-      convertToParamMap({ id: event.id }),
-    );
+    params$.next(convertToParamMap({ id: event.id }));
 
     eventServiceMock.getDetails.mockReturnValue(of(event));
 
@@ -83,26 +76,21 @@ describe('EventDetails', () => {
   it('should load and display event details', () => {
     const fixture = createComponent();
 
-    expect(eventServiceMock.getDetails)
-      .toHaveBeenCalledWith(event.id);
+    expect(eventServiceMock.getDetails).toHaveBeenCalledWith(event.id);
 
     expect(fixture.componentInstance.state()).toEqual({
       status: 'ready',
       event,
     });
 
-    expect(fixture.nativeElement.textContent)
-      .toContain(event.name);
+    expect(fixture.nativeElement.textContent).toContain(event.name);
 
-    expect(fixture.nativeElement.textContent)
-      .toContain(event.description);
+    expect(fixture.nativeElement.textContent).toContain(event.description);
   });
 
   it('should display not found when event is inaccessible', () => {
     eventServiceMock.getDetails.mockReturnValue(
-      throwError(
-        () => new HttpErrorResponse({ status: 404 }),
-      ),
+      throwError(() => new HttpErrorResponse({ status: 404 })),
     );
 
     const fixture = createComponent();
@@ -111,32 +99,23 @@ describe('EventDetails', () => {
       status: 'not-found',
     });
 
-    expect(fixture.nativeElement.textContent)
-      .toContain('Evento não encontrado');
+    expect(fixture.nativeElement.textContent).toContain('Evento não encontrado');
   });
 
   it('should clear expired session and redirect to login', () => {
     const router = TestBed.inject(Router);
 
-    const navigate = vi
-      .spyOn(router, 'navigateByUrl')
-      .mockResolvedValue(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     eventServiceMock.getDetails.mockReturnValue(
-      throwError(
-        () => new HttpErrorResponse({ status: 401 }),
-      ),
+      throwError(() => new HttpErrorResponse({ status: 401 })),
     );
 
     const fixture = createComponent();
 
-    expect(authServiceMock.clearSession)
-      .toHaveBeenCalledOnce();
+    expect(authServiceMock.clearSession).toHaveBeenCalledOnce();
 
-    expect(navigate).toHaveBeenCalledWith(
-      '/login',
-      { replaceUrl: true },
-    );
+    expect(navigate).toHaveBeenCalledWith('/login', { replaceUrl: true });
 
     expect(fixture.componentInstance.state()).toEqual({
       status: 'unauthorized',
@@ -145,9 +124,7 @@ describe('EventDetails', () => {
 
   it('should allow retry after a server error', () => {
     eventServiceMock.getDetails.mockReturnValue(
-      throwError(
-        () => new HttpErrorResponse({ status: 500 }),
-      ),
+      throwError(() => new HttpErrorResponse({ status: 500 })),
     );
 
     const fixture = createComponent();
@@ -176,22 +153,68 @@ describe('EventDetails', () => {
       name: 'Amigo secreto dos amigos',
     };
 
-    eventServiceMock.getDetails.mockReturnValue(
-      of(anotherEvent),
-    );
+    eventServiceMock.getDetails.mockReturnValue(of(anotherEvent));
 
-    params$.next(
-      convertToParamMap({ id: anotherEvent.id }),
-    );
+    params$.next(convertToParamMap({ id: anotherEvent.id }));
 
     fixture.detectChanges();
 
-    expect(eventServiceMock.getDetails)
-      .toHaveBeenLastCalledWith(anotherEvent.id);
+    expect(eventServiceMock.getDetails).toHaveBeenLastCalledWith(anotherEvent.id);
 
     expect(fixture.componentInstance.state()).toEqual({
       status: 'ready',
       event: anotherEvent,
+    });
+  });
+
+  it('should close drawn event', () => {
+    eventServiceMock.getDetails.mockReturnValue(of({ ...event, status: 'DRAWN' }));
+
+    const closedEvent: EventSummary = {
+      ...event,
+      status: 'CLOSED',
+    };
+
+    eventServiceMock.close.mockReturnValue(of(closedEvent));
+
+    const fixture = createComponent();
+
+    fixture.componentInstance.closeEvent();
+
+    expect(eventServiceMock.close).toHaveBeenCalledWith(event.id);
+
+    expect(fixture.componentInstance.state()).toEqual({
+      status: 'ready',
+      event: closedEvent,
+    });
+  });
+
+  it('should prevent closing event before draw', () => {
+    const fixture = createComponent();
+
+    fixture.componentInstance.closeEvent();
+
+    expect(eventServiceMock.close).not.toHaveBeenCalled();
+  });
+
+  it('should preserve event when closing fails', () => {
+    eventServiceMock.getDetails.mockReturnValue(of({ ...event, status: 'DRAWN' }));
+
+    eventServiceMock.close.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    const fixture = createComponent();
+    const component = fixture.componentInstance;
+
+    component.closeEvent();
+
+    expect(component.closing()).toBe(false);
+    expect(component.closeError()).not.toBe('');
+
+    expect(component.state()).toEqual({
+      status: 'ready',
+      event: { ...event, status: 'DRAWN' },
     });
   });
 });

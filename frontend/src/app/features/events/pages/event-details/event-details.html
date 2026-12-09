@@ -52,6 +52,76 @@
         }
 
         <app-event-details-content [event]="view.event" />
+        @if (view.event.status === 'DRAWN') {
+          <section class="close-section">
+            <div>
+              <h2>Encerramento do evento</h2>
+
+              <p>Finalize o evento quando a troca de presentes estiver concluída.</p>
+            </div>
+
+            <button
+              type="button"
+              class="danger-button"
+              (click)="closeError.set(''); closeDialog.showModal()"
+            >
+              Encerrar evento
+            </button>
+          </section>
+
+          <dialog
+            #closeDialog
+            class="close-dialog"
+            aria-labelledby="close-title"
+            aria-describedby="close-description"
+            (cancel)="closing() && $event.preventDefault()"
+          >
+            <div class="dialog-content">
+              <h2 id="close-title">Encerrar evento?</h2>
+
+              <p id="close-description">
+                As informações continuarão disponíveis para consulta, mas não poderão ser alteradas.
+              </p>
+
+              <strong>Esta ação não poderá ser desfeita.</strong>
+
+              @if (closeError()) {
+                <p class="close-error" role="alert">
+                  {{ closeError() }}
+                </p>
+              }
+
+              <div class="dialog-actions">
+                <button
+                  type="button"
+                  class="cancel-button"
+                  autofocus
+                  [disabled]="closing()"
+                  (click)="closeDialog.close()"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="button"
+                  class="danger-button"
+                  [disabled]="closing()"
+                  (click)="closeEvent()"
+                >
+                  {{ closing() ? 'Encerrando...' : 'Encerrar evento' }}
+                </button>
+              </div>
+            </div>
+          </dialog>
+        }
+
+        @if (view.event.status === 'CLOSED') {
+          <section class="closed-notice" role="status">
+            <strong>Evento encerrado</strong>
+
+            <p>Este evento está disponível apenas para consulta.</p>
+          </section>
+        }
       } @else if (view.status === 'not-found') {
         <section class="feedback-state">
           <h1>Evento não encontrado</h1>

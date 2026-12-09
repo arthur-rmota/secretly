@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { firstValueFrom } from 'rxjs';
-import { EventSummary } from '../models/event.model';
-import { EventService } from './event.service';
 
-import { CreateEventRequest, CreateEventResponse } from '../models/event.model';
+import { firstValueFrom } from 'rxjs';
+
+import { CreateEventRequest, CreateEventResponse, EventSummary } from '../models/event.model';
+
+import { EventService } from './event.service';
 
 describe('EventService', () => {
   let service: EventService;
@@ -151,6 +152,7 @@ describe('EventService', () => {
   it('should return protected cover URL', () => {
     expect(service.getCoverUrl('event-123')).toBe('/api/events/event-123/cover');
   });
+
   it('should list host events without requesting CSRF', async () => {
     const event: EventSummary = {
       ...request,
@@ -193,6 +195,7 @@ describe('EventService', () => {
       status: 401,
     });
   });
+
   it('should retrieve event details by ID', async () => {
     const event: EventSummary = {
       ...request,
@@ -212,6 +215,7 @@ describe('EventService', () => {
 
     expect(await result).toEqual(event);
   });
+
   it('should update event using PUT', async () => {
     const event: EventSummary = {
       ...request,
@@ -286,5 +290,30 @@ describe('EventService', () => {
     });
 
     await result;
+  });
+
+  it('should close event using POST', async () => {
+    const event: EventSummary = {
+      ...request,
+      id: 'event-123',
+      coverUrl: null,
+      status: 'CLOSED',
+      createdAt: '2026-12-08T12:00:00Z',
+    };
+
+    const result = firstValueFrom(service.close(event.id));
+
+    httpTesting.expectNone('/api/events/event-123/close');
+
+    completeCsrfRequest();
+
+    const closeRequest = httpTesting.expectOne('/api/events/event-123/close');
+
+    expect(closeRequest.request.method).toBe('POST');
+    expect(closeRequest.request.body).toBeNull();
+
+    closeRequest.flush(event);
+
+    expect(await result).toEqual(event);
   });
 });

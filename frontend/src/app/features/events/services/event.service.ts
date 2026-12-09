@@ -72,4 +72,16 @@ export class EventService {
         ),
       );
   }
+  close(eventId: string): Observable<EventSummary> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.post<EventSummary>(
+            `${this.baseUrl}/${encodeURIComponent(eventId)}/close`,
+            null,
+          ),
+        ),
+      );
+  }
 }
