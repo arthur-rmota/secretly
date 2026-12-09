@@ -1,5 +1,9 @@
 package com.secretly.event.controller;
 
+import com.secretly.wish.controller.WishController;
+import com.secretly.wish.service.WishService;
+import com.secretly.wish.dto.CreateWishRequest;
+import com.secretly.wish.dto.WishResponse;
 import com.secretly.participant.dto.GuestSessionResponse;
 import com.secretly.event.dto.EventInviteResponse;
 import com.secretly.event.dto.PublicInviteResponse;
@@ -43,6 +47,7 @@ import com.secretly.participant.dto.ParticipantSummaryResponse;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -52,7 +57,8 @@ import com.secretly.participant.dto.UpdateParticipantNameRequest;
                 EventController.class,
                 AuthController.class,
                 PublicInviteController.class,
-                ParticipantController.class
+                ParticipantController.class,
+                WishController.class
 })
 
 @Import(SecurityConfig.class)
@@ -1198,5 +1204,102 @@ class EventControllerTest {
                 mockMvc.perform(
                                 removeWithCsrf(eventId, participantId))
                                 .andExpect(status().isConflict());
+        }
+
+        @MockitoBean
+        private WishService wishService;
+
+        private Cookie wishCsrfCookie() throws Exception {
+                Cookie cookie = mockMvc
+                                .perform(get("/api/auth/csrf"))
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(cookie);
+
+                return cookie;
+        }
+
+        private MockMultipartFile wishPart() {
+                return new MockMultipartFile(
+                                "wish",
+                                "",
+                                "application/json",
+                                """
+                                                {"name":"Livro","description":null}
+                                                """.getBytes(StandardCharsets.UTF_8));
+        }
+
+        @Test
+        void shouldCreateHostWish() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                Cookie csrf = wishCsrfCookie();
+
+                when(wishService.createForHost(
+                                eq(EMAIL),
+                                eq(eventId),
+                                any(CreateWishRequest.class),
+                                isNull()))
+                                .thenReturn(new WishResponse(
+                                                UUID.randomUUID(),
+                                                "Livro",
+                                                null,
+                                                false,
+                                                Instant.now(),
+                                                Instant.now()));
+
+                mockMvc.perform(
+                                multipart("/api/events/{eventId}/wishes", eventId)
+                                                .file(wishPart())
+                                                .cookie(csrf)
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.name").value("Livro"))
+                                .andExpect(jsonPath("$.imageKey").doesNotExist())
+                                .andExpect(header().string("Cache-Control", "no-store"));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldCreateGuestWish() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                String token = "a".repeat(43);
+
+                Cookie csrf = wishCsrfCookie();
+
+                when(wishService.createForGuest(
+                                eq(inviteCode),
+                                eq(token),
+                                any(CreateWishRequest.class),
+                                isNull()))
+                                .thenReturn(new WishResponse(
+                                                UUID.randomUUID(),
+                                                "Livro",
+                                                null,
+                                                false,
+                                                Instant.now(),
+                                                Instant.now()));
+
+                mockMvc.perform(
+                                multipart("/api/guest/{inviteCode}/wishes", inviteCode)
+                                                .file(wishPart())
+                                                .cookie(csrf)
+                                                .cookie(new Cookie("SECRETLY_GUEST", token))
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.name").value("Livro"))
+                                .andExpect(jsonPath("$.accessToken").doesNotExist());
+        }
+
+        @Test
+        void shouldRejectWishCreationWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                multipart("/api/events/{eventId}/wishes",
+                                                UUID.randomUUID())
+                                                .file(wishPart()))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(wishService);
         }
 }

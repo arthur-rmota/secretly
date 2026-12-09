@@ -257,16 +257,21 @@ public class ParticipantService {
                                         HttpStatus.CONFLICT,
                                         "O anfitrião não pode ser removido do evento.");
                 }
-                for (Wish wish : wishRepository
-                                .findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
-                                                participant.getId())) {
 
+                List<Wish> wishes = wishRepository
+                                .findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
+                                                participant.getId());
+
+                for (Wish wish : wishes) {
                         String imageKey = wish.getImageKey();
 
                         if (imageKey != null) {
                                 imageStorageService.deleteAfterCommit(imageKey);
                         }
                 }
+
+                wishRepository.deleteAll(wishes);
+                wishRepository.flush();
 
                 participantRepository.delete(participant);
         }

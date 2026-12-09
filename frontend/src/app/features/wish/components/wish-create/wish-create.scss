@@ -319,3 +319,12 @@
     transition: none;
   }
 }
+:host(.guest-wishes) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+
+  .wish-section {
+    padding: 0;
+  }
+}
