@@ -74,4 +74,10 @@ export const routes: Routes = [
         (m) => m.GuestDashboard,
       ),
   },
+  {
+    path: 'acesso/:token',
+    title: 'Recuperar acesso | Secretly',
+    loadComponent: () =>
+      import('./features/participant/pages/guest-access/guest-access').then((m) => m.GuestAccess),
+  },
 ];

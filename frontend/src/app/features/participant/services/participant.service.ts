@@ -26,4 +26,13 @@ export class ParticipantService {
   getGuestSession(inviteCode: string): Observable<GuestSessionResponse> {
     return this.http.get<GuestSessionResponse>(`/api/guest/${encodeURIComponent(inviteCode)}/me`);
   }
+  recoverAccess(accessToken: string): Observable<GuestSessionResponse> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.post<GuestSessionResponse>('/api/guest/recover', { accessToken }),
+        ),
+      );
+  }
 }

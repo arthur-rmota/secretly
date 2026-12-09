@@ -1,0 +1,39 @@
+.access-state {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 20px 0;
+  text-align: center;
+
+  h2 {
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-extrabold);
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .primary-button {
+    width: 100%;
+    background: var(--color-secondary);
+    color: #ffffff;
+
+    &:hover {
+      filter: brightness(0.95);
+    }
+  }
+}
+
+.access-error-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(180, 35, 24, 0.08);
+  color: var(--color-danger, #b42318);
+}
