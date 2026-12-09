@@ -13,7 +13,8 @@ import com.secretly.user.entity.User;
 import com.secretly.user.repository.UserRepository;
 import com.secretly.event.dto.EventSummaryResponse;
 import com.secretly.event.enums.BudgetMode;
-
+import com.secretly.event.enums.EventStatus;
+import java.util.Objects;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -241,5 +242,74 @@ public class EventService {
                                 .stream()
                                 .map(this::toSummaryResponse)
                                 .toList();
+        }
+
+        @Transactional
+        public EventSummaryResponse update(
+                        String hostEmail,
+                        UUID eventId,
+                        CreateEventRequest request) {
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getStatus() == EventStatus.CLOSED) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Eventos encerrados não podem ser editados.");
+                }
+
+                if (!Objects.equals(
+                                event.getExchangeDate(),
+                                request.exchangeDate())) {
+                        validateExchangeDate(request.exchangeDate());
+                }
+
+                validateBudget(request);
+
+                validateBudgetChange(event, request);
+
+                event.updateInformation(
+                                request.name().strip(),
+                                normalizeOptionalText(request.description()),
+                                request.exchangeDate(),
+                                request.budgetMin(),
+                                request.budgetMax());
+
+                return toSummaryResponse(event);
+        }
+
+        private void validateBudgetChange(
+                        Event event,
+                        CreateEventRequest request) {
+                if (event.getStatus() != EventStatus.DRAWN) {
+                        return;
+                }
+
+                boolean minimumChanged = !sameAmount(
+                                event.getBudgetMin(),
+                                request.budgetMin());
+
+                boolean maximumChanged = !sameAmount(
+                                event.getBudgetMax(),
+                                request.budgetMax());
+
+                if (minimumChanged || maximumChanged) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "O orçamento não pode ser alterado após o sorteio.");
+                }
+        }
+
+        private boolean sameAmount(
+                        BigDecimal first,
+                        BigDecimal second) {
+                if (first == null || second == null) {
+                        return first == second;
+                }
+
+                return first.compareTo(second) == 0;
         }
 }

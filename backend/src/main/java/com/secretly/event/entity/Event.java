@@ -60,8 +60,7 @@ public class Event {
             LocalDate exchangeDate,
             String coverImageKey,
             BigDecimal budgetMin,
-            BigDecimal budgetMax
-    ) {
+            BigDecimal budgetMax) {
         this.host = host;
         this.name = name;
         this.description = description;
@@ -126,5 +125,18 @@ public class Event {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void updateInformation(
+            String name,
+            String description,
+            LocalDate exchangeDate,
+            BigDecimal budgetMin,
+            BigDecimal budgetMax) {
+        this.name = name;
+        this.description = description;
+        this.exchangeDate = exchangeDate;
+        this.budgetMin = budgetMin;
+        this.budgetMax = budgetMax;
     }
 }
