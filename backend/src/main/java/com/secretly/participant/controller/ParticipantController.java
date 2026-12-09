@@ -124,4 +124,20 @@ public class ParticipantController {
                                                 participantId,
                                                 request));
         }
+
+        @DeleteMapping("/events/{eventId}/participants/{participantId}")
+        public ResponseEntity<Void> remove(
+                        Principal principal,
+                        @PathVariable UUID eventId,
+                        @PathVariable UUID participantId) {
+
+                participantService.remove(
+                                principal.getName(),
+                                eventId,
+                                participantId);
+
+                return ResponseEntity.noContent()
+                                .cacheControl(CacheControl.noStore())
+                                .build();
+        }
 }
