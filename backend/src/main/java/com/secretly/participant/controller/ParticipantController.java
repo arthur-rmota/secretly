@@ -2,22 +2,32 @@ package com.secretly.participant.controller;
 
 import com.secretly.participant.dto.JoinEventRequest;
 import com.secretly.participant.dto.JoinEventResponse;
+import com.secretly.participant.dto.GuestSessionResponse;
 import com.secretly.participant.service.ParticipantService;
 
 import jakarta.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/invites")
+@RequestMapping("/api")
 public class ParticipantController {
 
+    private static final String GUEST_COOKIE = "SECRETLY_GUEST";
+
     private final ParticipantService participantService;
+
+    @Value("${server.servlet.session.cookie.secure:false}")
+    private boolean secureCookie;
 
     public ParticipantController(
             ParticipantService participantService) {
@@ -25,15 +35,37 @@ public class ParticipantController {
         this.participantService = participantService;
     }
 
-    @PostMapping("/{inviteCode}/join")
+    @PostMapping("/invites/{inviteCode}/join")
     public ResponseEntity<JoinEventResponse> join(
             @PathVariable UUID inviteCode,
             @Valid @RequestBody JoinEventRequest request) {
 
+        JoinEventResponse result = participantService.join(inviteCode, request);
+
+        ResponseCookie cookie = ResponseCookie
+                .from(GUEST_COOKIE, result.accessToken())
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Lax")
+                .path("/api/guest/" + inviteCode)
+                .maxAge(Duration.ofDays(90))
+                .build();
+
         return ResponseEntity
                 .status(HttpStatus.CREATED)
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .cacheControl(CacheControl.noStore())
-                .body(participantService.join(
-                        inviteCode, request));
+                .body(result);
+    }
+
+    @GetMapping("/guest/{inviteCode}/me")
+    public ResponseEntity<GuestSessionResponse> getGuestSession(
+            @PathVariable UUID inviteCode,
+            @CookieValue(name = GUEST_COOKIE, required = false) String accessToken) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(participantService.getGuestSession(
+                        inviteCode, accessToken));
     }
 }

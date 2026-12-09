@@ -3,7 +3,7 @@ package com.secretly.participant.service;
 import com.secretly.event.entity.Event;
 import com.secretly.event.enums.EventStatus;
 import com.secretly.event.repository.EventRepository;
-
+import com.secretly.participant.dto.GuestSessionResponse;
 import com.secretly.participant.dto.JoinEventRequest;
 import com.secretly.participant.dto.JoinEventResponse;
 import com.secretly.participant.entity.Participant;
@@ -20,58 +20,100 @@ import java.util.UUID;
 @Service
 public class ParticipantService {
 
-    private final ParticipantRepository participantRepository;
-    private final EventRepository eventRepository;
+        private final ParticipantRepository participantRepository;
+        private final EventRepository eventRepository;
 
-    public ParticipantService(
-            ParticipantRepository participantRepository,
-            EventRepository eventRepository) {
+        public ParticipantService(
+                        ParticipantRepository participantRepository,
+                        EventRepository eventRepository) {
 
-        this.participantRepository = participantRepository;
-        this.eventRepository = eventRepository;
-    }
-
-    @Transactional
-    public JoinEventResponse join(
-            UUID inviteCode,
-            JoinEventRequest request) {
-
-        Event event = eventRepository
-                .findForUpdateByInviteCode(inviteCode)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Convite não encontrado."));
-
-        if (event.getStatus() != EventStatus.OPEN) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "As inscrições deste evento estão encerradas.");
+                this.participantRepository = participantRepository;
+                this.eventRepository = eventRepository;
         }
 
-        String name = request.name().strip();
+        @Transactional
+        public JoinEventResponse join(
+                        UUID inviteCode,
+                        JoinEventRequest request) {
 
-        if (name.isBlank() || name.length() > 120) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Informe um nome válido.");
+                Event event = eventRepository
+                                .findForUpdateByInviteCode(inviteCode)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Convite não encontrado."));
+
+                if (event.getStatus() != EventStatus.OPEN) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "As inscrições deste evento estão encerradas.");
+                }
+
+                String name = request.name().strip();
+
+                if (name.isBlank() || name.length() > 120) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Informe um nome válido.");
+                }
+
+                String accessToken = GuestAccessToken.generate();
+
+                String accessTokenHash = GuestAccessToken.hash(accessToken);
+
+                Participant participant = new Participant(
+                                event,
+                                name,
+                                accessTokenHash);
+
+                participantRepository.save(participant);
+
+                return new JoinEventResponse(
+                                participant.getId(),
+                                participant.getName(),
+                                event.getName(),
+                                accessToken);
         }
 
-        String accessToken = GuestAccessToken.generate();
+        private Participant requireGuest(
+                        UUID inviteCode,
+                        String accessToken) {
 
-        String accessTokenHash =
-                GuestAccessToken.hash(accessToken);
+                if (accessToken == null ||
+                                !accessToken.matches("[A-Za-z0-9_-]{43}")) {
 
-        Participant participant = new Participant(
-                event,
-                name,
-                accessTokenHash);
+                        throw new ResponseStatusException(
+                                        HttpStatus.UNAUTHORIZED,
+                                        "Acesso de convidado inválido.");
+                }
 
-        participantRepository.save(participant);
+                String hash = GuestAccessToken.hash(accessToken);
 
-        return new JoinEventResponse(
-                participant.getId(),
-                participant.getName(),
-                event.getName(),
-                accessToken);
-    }
+                return participantRepository
+                                .findByAccessTokenHash(hash)
+                                .filter(participant -> participant.getUser() == null)
+                                .filter(participant -> participant.getEvent()
+                                                .getInviteCode()
+                                                .equals(inviteCode))
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED,
+                                                "Acesso de convidado inválido."));
+        }
+
+        @Transactional(readOnly = true)
+        public GuestSessionResponse getGuestSession(
+                        UUID inviteCode,
+                        String accessToken) {
+
+                Participant participant = requireGuest(
+                                inviteCode, accessToken);
+
+                Event event = participant.getEvent();
+
+                return new GuestSessionResponse(
+                                participant.getId(),
+                                participant.getName(),
+                                event.getInviteCode(),
+                                event.getName(),
+                                event.getStatus());
+        }
 }
