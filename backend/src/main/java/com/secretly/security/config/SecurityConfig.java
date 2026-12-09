@@ -51,7 +51,8 @@ public class SecurityConfig {
                                                                 "/api/auth/register",
                                                                 "/api/auth/login",
                                                                 "/api/auth/forgot-password",
-                                                                "/api/auth/reset-password")
+                                                                "/api/auth/reset-password",
+                                                                "/api/invites/*/join")
                                                 .permitAll()
 
                                                 .anyRequest().authenticated())
