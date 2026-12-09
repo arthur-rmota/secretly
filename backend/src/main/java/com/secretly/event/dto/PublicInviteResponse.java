@@ -9,6 +9,7 @@ public record PublicInviteResponse(
         String name,
         String description,
         LocalDate exchangeDate,
+        String coverUrl,
         BudgetMode budgetMode,
         BigDecimal budgetMin,
         BigDecimal budgetMax,

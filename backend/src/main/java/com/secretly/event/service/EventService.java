@@ -422,19 +422,45 @@ public class EventService {
         @Transactional(readOnly = true)
         public PublicInviteResponse getPublicInvite(UUID inviteCode) {
 
-                Event event = eventRepository
-                                .findByInviteCode(inviteCode)
-                                .orElseThrow(() -> new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND,
-                                                "Convite não encontrado."));
+                Event event = findInvitedEvent(inviteCode);
+
+                String coverUrl = event.getCoverImageKey() != null
+                                ? "/api/invites/" + inviteCode + "/cover"
+                                : null;
 
                 return new PublicInviteResponse(
                                 event.getName(),
                                 event.getDescription(),
                                 event.getExchangeDate(),
+                                coverUrl,
                                 resolveBudgetMode(event),
                                 event.getBudgetMin(),
                                 event.getBudgetMax(),
                                 event.getStatus() == EventStatus.OPEN);
+        }
+
+        private Event findInvitedEvent(UUID inviteCode) {
+
+                return eventRepository
+                                .findByInviteCode(inviteCode)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Convite não encontrado."));
+        }
+
+        @Transactional(readOnly = true)
+        public ImageStorageService.StoredImage getPublicInviteCover(
+                        UUID inviteCode) {
+
+                Event event = findInvitedEvent(inviteCode);
+
+                if (event.getCoverImageKey() == null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Evento sem imagem de capa.");
+                }
+
+                return imageStorageService.downloadImage(
+                                event.getCoverImageKey());
         }
 }

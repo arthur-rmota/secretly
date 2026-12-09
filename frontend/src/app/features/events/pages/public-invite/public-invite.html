@@ -30,6 +30,13 @@
         </section>
       } @else if (view.status === 'ready') {
         <article class="invite-panel">
+          @if (view.invite.coverUrl; as coverUrl) {
+            @if (failedCover() !== coverUrl) {
+              <div class="event-cover">
+                <img [src]="coverUrl" alt="" (error)="onCoverError(coverUrl)" />
+              </div>
+            }
+          }
           <header class="invite-hero">
             <div class="hero-icon">
               <svg

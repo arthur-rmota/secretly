@@ -43,7 +43,8 @@ public class SecurityConfig {
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/health",
                                                                 "/api/auth/csrf",
-                                                                "/api/invites/*")
+                                                                "/api/invites/*",
+                                                                "/api/invites/*/cover")
                                                 .permitAll()
 
                                                 .requestMatchers(HttpMethod.POST,

@@ -26,9 +26,9 @@ export class PublicInvite implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly eventService = inject(EventService);
   private readonly destroyRef = inject(DestroyRef);
-
   private readonly retry$ = new Subject<void>();
 
+  readonly failedCover = signal<string | null>(null);
   readonly state = signal<InviteState>({
     status: 'loading',
   });
@@ -79,5 +79,9 @@ export class PublicInvite implements OnInit {
 
   retry(): void {
     this.retry$.next();
+  }
+
+  onCoverError(url: string): void {
+    this.failedCover.set(url);
   }
 }

@@ -40,3 +40,14 @@ export interface PublicInviteResponse {
   budgetMax: number | null;
   acceptingParticipants: boolean;
 }
+
+export interface PublicInviteResponse {
+  name: string;
+  description: string | null;
+  exchangeDate: string | null;
+  coverUrl: string | null;
+  budgetMode: BudgetMode;
+  budgetMin: number | null;
+  budgetMax: number | null;
+  acceptingParticipants: boolean;
+}
