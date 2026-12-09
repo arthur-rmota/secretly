@@ -47,6 +47,16 @@ public class ImageStorageService {
         }
 
         public String uploadEventCover(MultipartFile file) {
+                return uploadImage(file, "events/covers/");
+        }
+
+        public String uploadWishImage(MultipartFile file) {
+                return uploadImage(file, "wishes/images/");
+        }
+
+        private String uploadImage(
+                        MultipartFile file,
+                        String prefix) {
 
                 if (file.isEmpty() || file.getSize() > MAX_BYTES) {
                         throw invalidImage(
@@ -55,7 +65,7 @@ public class ImageStorageService {
 
                 ValidatedImage image = validateImage(file);
 
-                String key = "events/covers/"
+                String key = prefix
                                 + UUID.randomUUID()
                                 + "."
                                 + image.extension();
