@@ -1,5 +1,6 @@
 package com.secretly.event.repository;
 
+import java.util.Optional;
 import com.secretly.event.entity.Event;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,9 @@ import java.util.UUID;
 public interface EventRepository extends JpaRepository<Event, UUID> {
 
     List<Event> findAllByHost_EmailOrderByCreatedAtDescIdDesc(
-            String email
-    );
+            String email);
+
+    Optional<Event> findByIdAndHost_Email(
+            UUID id,
+            String email);
 }

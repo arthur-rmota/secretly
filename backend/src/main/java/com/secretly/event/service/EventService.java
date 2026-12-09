@@ -102,11 +102,7 @@ public class EventService {
         public ImageStorageService.StoredImage getCover(
                         String hostEmail,
                         UUID eventId) {
-                Event event = eventRepository.findById(eventId)
-                                .filter(found -> found.getHost().getEmail().equals(hostEmail))
-                                .orElseThrow(() -> new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND,
-                                                "Evento não encontrado."));
+                Event event = findOwnedEvent(hostEmail, eventId);
 
                 if (event.getCoverImageKey() == null) {
                         throw new ResponseStatusException(
@@ -177,6 +173,25 @@ public class EventService {
                 return new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
                                 message);
+        }
+
+        private Event findOwnedEvent(
+                        String hostEmail,
+                        UUID eventId) {
+                return eventRepository
+                                .findByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+        }
+
+        @Transactional(readOnly = true)
+        public EventSummaryResponse getDetails(
+                        String hostEmail,
+                        UUID eventId) {
+                Event event = findOwnedEvent(hostEmail, eventId);
+
+                return toSummaryResponse(event);
         }
 
         private EventSummaryResponse toSummaryResponse(Event event) {
