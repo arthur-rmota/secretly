@@ -157,4 +157,9 @@ export class EventDetails implements OnInit {
         },
       });
   }
+  onCloseDialogClick(event: MouseEvent, dialog: HTMLDialogElement): void {
+    if (!this.closing() && event.target === dialog) {
+      dialog.close();
+    }
+  }
 }

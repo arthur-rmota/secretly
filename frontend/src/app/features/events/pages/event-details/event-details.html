@@ -1,5 +1,6 @@
 <main class="details-page">
   <div class="page-shell">
+    <!-- Cabeçalho -->
     <header class="page-header">
       <a routerLink="/eventos" class="back-button" aria-label="Voltar para meus eventos">
         <svg
@@ -17,7 +18,7 @@
 
       <div>
         <p class="page-title">Detalhes do evento</p>
-        <p class="page-subtitle">Seu amigo secreto</p>
+        <p class="page-subtitle">Meus eventos</p>
       </div>
     </header>
 
@@ -28,100 +29,156 @@
           <p>Carregando evento...</p>
         </section>
       } @else if (view.status === 'ready') {
-        @if (view.event.status !== 'CLOSED') {
-          <div class="edit-action">
-            <a [routerLink]="['/eventos', view.event.id, 'editar']" class="primary-button">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m16 3 5 5-12 12-6 1 1-6Z" />
-                <path d="m14 5 5 5" />
-              </svg>
+        <!-- Painel principal -->
+        <article class="event-panel">
+          <app-event-details-content [event]="view.event" />
 
-              Editar evento
-            </a>
-          </div>
-        }
-
-        <app-event-details-content [event]="view.event" />
-        @if (view.event.status === 'DRAWN') {
-          <section class="close-section">
-            <div>
-              <h2>Encerramento do evento</h2>
-
-              <p>Finalize o evento quando a troca de presentes estiver concluída.</p>
-            </div>
-
-            <button
-              type="button"
-              class="danger-button"
-              (click)="closeError.set(''); closeDialog.showModal()"
-            >
-              Encerrar evento
-            </button>
-          </section>
-
-          <dialog
-            #closeDialog
-            class="close-dialog"
-            aria-labelledby="close-title"
-            aria-describedby="close-description"
-            (cancel)="closing() && $event.preventDefault()"
-          >
-            <div class="dialog-content">
-              <h2 id="close-title">Encerrar evento?</h2>
-
-              <p id="close-description">
-                As informações continuarão disponíveis para consulta, mas não poderão ser alteradas.
-              </p>
-
-              <strong>Esta ação não poderá ser desfeita.</strong>
-
-              @if (closeError()) {
-                <p class="close-error" role="alert">
-                  {{ closeError() }}
-                </p>
-              }
-
-              <div class="dialog-actions">
-                <button
-                  type="button"
-                  class="cancel-button"
-                  autofocus
-                  [disabled]="closing()"
-                  (click)="closeDialog.close()"
+          <!-- Evento encerrado -->
+          @if (view.event.status === 'CLOSED') {
+            <footer class="closed-notice" role="status">
+              <div class="closed-icon">
+                <svg
+                  width="26"
+                  height="26"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  Cancelar
-                </button>
-
-                <button
-                  type="button"
-                  class="danger-button"
-                  [disabled]="closing()"
-                  (click)="closeEvent()"
-                >
-                  {{ closing() ? 'Encerrando...' : 'Encerrar evento' }}
-                </button>
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="m8 12 3 3 5-6" />
+                </svg>
               </div>
-            </div>
-          </dialog>
-        }
 
-        @if (view.event.status === 'CLOSED') {
-          <section class="closed-notice" role="status">
-            <strong>Evento encerrado</strong>
+              <div class="closed-content">
+                <h2>Ciclo concluído</h2>
 
-            <p>Este evento está disponível apenas para consulta.</p>
-          </section>
-        }
+                <p>
+                  Este evento permanece disponível para consulta, sem possibilidade de alterações.
+                </p>
+              </div>
+            </footer>
+          } @else {
+            <!-- Gerenciamento -->
+            <footer class="management-section">
+              <div class="management-heading">
+                <h2>Gerenciar evento</h2>
+
+                <p>Gerencie as informações e o ciclo do seu amigo secreto.</p>
+              </div>
+
+              <div class="management-actions">
+                <a [routerLink]="['/eventos', view.event.id, 'editar']" class="secondary-button">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m16 3 5 5-12 12-6 1 1-6Z" />
+                    <path d="m14 5 5 5" />
+                  </svg>
+
+                  Editar evento
+                </a>
+
+                @if (view.event.status === 'DRAWN') {
+                  <button
+                    type="button"
+                    class="danger-button"
+                    (click)="closeError.set(''); closeDialog.showModal()"
+                  >
+                    Encerrar evento
+                  </button>
+
+                  <!-- Modal -->
+                  <dialog
+                    #closeDialog
+                    class="close-dialog"
+                    aria-labelledby="close-title"
+                    aria-describedby="close-description"
+                    (click)="onCloseDialogClick($event, closeDialog)"
+                    (cancel)="closing() && $event.preventDefault()"
+                  >
+                    <div class="dialog-content">
+                      <div class="dialog-icon">
+                        <svg
+                          width="28"
+                          height="28"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="m10.3 3.9-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0Z"
+                          />
+                          <path d="M12 9v4M12 17h.01" />
+                        </svg>
+                      </div>
+
+                      <header class="dialog-header">
+                        <h2 id="close-title">Encerrar evento?</h2>
+
+                        <p id="close-description">
+                          Tem certeza de que deseja finalizar seu amigo secreto?
+                        </p>
+                      </header>
+
+                      <ul class="dialog-summary">
+                        <li>O evento continuará disponível para consulta.</li>
+
+                        <li>Não será possível realizar novas alterações.</li>
+
+                        <li>
+                          <strong>O encerramento é definitivo.</strong>
+                        </li>
+                      </ul>
+
+                      @if (closeError()) {
+                        <p class="close-error" role="alert">
+                          {{ closeError() }}
+                        </p>
+                      }
+
+                      <div class="dialog-actions">
+                        <button
+                          type="button"
+                          class="secondary-button"
+                          autofocus
+                          [disabled]="closing()"
+                          (click)="closeDialog.close()"
+                        >
+                          Cancelar
+                        </button>
+
+                        <button
+                          type="button"
+                          class="danger-button"
+                          [disabled]="closing()"
+                          (click)="closeEvent()"
+                        >
+                          {{ closing() ? 'Encerrando...' : 'Encerrar evento' }}
+                        </button>
+                      </div>
+                    </div>
+                  </dialog>
+                }
+              </div>
+            </footer>
+          }
+        </article>
       } @else if (view.status === 'not-found') {
         <section class="feedback-state">
           <h1>Evento não encontrado</h1>
