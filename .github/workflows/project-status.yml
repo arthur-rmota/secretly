@@ -1,0 +1,69 @@
+name: Atualizar status do projeto
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  update-status:
+    if: >
+      github.event.label.name == 'in-progress' ||
+      github.event.label.name == 'implemented'
+
+    runs-on: ubuntu-latest
+
+    env:
+      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      PROJECT_OWNER: arthur-rmota
+      PROJECT_NUMBER: "3"
+      ISSUE_URL: ${{ github.event.issue.html_url }}
+      LABEL_NAME: ${{ github.event.label.name }}
+
+    steps:
+      - name: Atualizar card no Kanban
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          case "$LABEL_NAME" in
+            in-progress)
+              STATUS="In Progress"
+              ;;
+            implemented)
+              STATUS="Done"
+              ;;
+          esac
+
+          PROJECT_ID=$(gh project view "$PROJECT_NUMBER" \
+            --owner "$PROJECT_OWNER" \
+            --format json \
+            --jq '.id')
+
+          FIELDS=$(gh project field-list "$PROJECT_NUMBER" \
+            --owner "$PROJECT_OWNER" \
+            --format json)
+
+          FIELD_ID=$(echo "$FIELDS" | jq -er \
+            '.fields[] | select(.name == "Status") | .id')
+
+          OPTION_ID=$(echo "$FIELDS" | jq -er \
+            --arg status "$STATUS" \
+            '.fields[] | select(.name == "Status")
+            | .options[] | select(.name == $status) | .id')
+
+          ITEM_ID=$(gh project item-list "$PROJECT_NUMBER" \
+            --owner "$PROJECT_OWNER" \
+            --limit 1000 \
+            --format json | jq -er \
+            --arg url "$ISSUE_URL" \
+            '.items[] | select(.content.url == $url) | .id')
+
+          gh project item-edit \
+            --id "$ITEM_ID" \
+            --project-id "$PROJECT_ID" \
+            --field-id "$FIELD_ID" \
+            --single-select-option-id "$OPTION_ID"
+
+          echo "Status atualizado para: $STATUS"
