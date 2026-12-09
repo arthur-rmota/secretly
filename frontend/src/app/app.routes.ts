@@ -60,4 +60,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/events/pages/event-edit/event-edit').then((m) => m.EventEdit),
   },
+  {
+    path: 'convite/:inviteCode',
+    title: 'Você foi convidado! | Secretly',
+    loadComponent: () =>
+      import('./features/events/pages/public-invite/public-invite').then((m) => m.PublicInvite),
+  },
 ];

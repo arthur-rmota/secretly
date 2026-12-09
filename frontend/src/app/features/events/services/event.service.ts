@@ -4,6 +4,7 @@ import { Observable, switchMap } from 'rxjs';
 import { CreateEventRequest, CreateEventResponse, EventSummary } from '../models/event.model';
 import { CoverAction } from '../models/event.model';
 import { EventInviteResponse } from '../models/event.model';
+import { PublicInviteResponse } from '../models/event.model';
 
 @Injectable({
   providedIn: 'root',
@@ -89,5 +90,8 @@ export class EventService {
     return this.http.get<EventInviteResponse>(
       `${this.baseUrl}/${encodeURIComponent(eventId)}/invite`,
     );
+  }
+  getPublicInvite(inviteCode: string): Observable<PublicInviteResponse> {
+    return this.http.get<PublicInviteResponse>(`/api/invites/${encodeURIComponent(inviteCode)}`);
   }
 }

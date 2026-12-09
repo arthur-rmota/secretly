@@ -25,7 +25,18 @@ export interface EventSummary extends CreateEventRequest {
   createdAt: string;
 }
 export type CoverAction = 'KEEP' | 'REPLACE' | 'REMOVE';
+
 export interface EventInviteResponse {
   inviteCode: string;
+  acceptingParticipants: boolean;
+}
+
+export interface PublicInviteResponse {
+  name: string;
+  description: string | null;
+  exchangeDate: string | null;
+  budgetMode: BudgetMode;
+  budgetMin: number | null;
+  budgetMax: number | null;
   acceptingParticipants: boolean;
 }

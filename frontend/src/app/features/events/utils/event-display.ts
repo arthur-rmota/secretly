@@ -26,18 +26,16 @@ export function formatEventStatus(status: EventStatus): string {
 export function formatEventDate(date: string | null): string {
   if (!date) return 'Data a definir';
 
-  return dateFormatter.format(
-    new Date(`${date}T00:00:00Z`),
-  );
+  return dateFormatter.format(new Date(`${date}T00:00:00Z`));
 }
 
 function formatMoney(value: number | null): string {
-  return value === null
-    ? 'A definir'
-    : currencyFormatter.format(value);
+  return value === null ? 'A definir' : currencyFormatter.format(value);
 }
 
-export function formatEventBudget(event: EventSummary): string {
+export function formatEventBudget(
+  event: Pick<EventSummary, 'budgetMode' | 'budgetMin' | 'budgetMax'>,
+): string {
   switch (event.budgetMode) {
     case 'MINIMUM':
       return `A partir de ${formatMoney(event.budgetMin)}`;
