@@ -6,8 +6,8 @@ import { catchError, combineLatest, map, of, startWith, Subject, switchMap } fro
 import { computed } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
-import { ParticipantService } from '../../../participants/services/participant.service';
-import { JoinEventResponse } from '../../../participants/models/participant.model';
+import { ParticipantService } from '../../../participant/services/participant.service';
+import { JoinEventResponse } from '../../../participant/models/participant.model';
 import { EventService } from '../../services/event.service';
 import { PublicInviteResponse } from '../../models/event.model';
 import { formatEventDate, formatEventBudget } from '../../utils/event-display';

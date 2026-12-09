@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { ParticipantService } from '../../../participants/services/participant.service';
+import { ParticipantService } from '../../../participant/services/participant.service';
 import { PublicInvite } from './public-invite';
 import { EventService } from '../../services/event.service';
 import { PublicInviteResponse } from '../../models/event.model';
@@ -24,10 +24,14 @@ describe('PublicInvite', () => {
     getPublicInvite: vi.fn(),
   };
 
+  const participantServiceMock = {
+    join: vi.fn(),
+  };
+
   beforeEach(async () => {
     eventServiceMock.getPublicInvite.mockReset();
     eventServiceMock.getPublicInvite.mockReturnValue(of(invite));
-
+    participantServiceMock.join.mockReset();
     await TestBed.configureTestingModule({
       imports: [PublicInvite],
       providers: [
@@ -47,9 +51,7 @@ describe('PublicInvite', () => {
         },
         {
           provide: ParticipantService,
-          useValue: {
-            join: vi.fn(),
-          },
+          useValue: participantServiceMock,
         },
       ],
     }).compileComponents();
@@ -100,5 +102,76 @@ describe('PublicInvite', () => {
     });
 
     expect(fixture.nativeElement.textContent).toContain('Convite não encontrado');
+  });
+  it('should join through the participation form', () => {
+    const participant = {
+      participantId: 'participant-123',
+      name: 'Arthur',
+      eventName: invite.name,
+      accessToken: 'test-token',
+    };
+
+    participantServiceMock.join.mockReturnValue(of(participant));
+
+    const fixture = createComponent();
+
+    fixture.componentInstance.nameControl.setValue('Arthur');
+
+    const form = fixture.nativeElement.querySelector('.join-form') as HTMLFormElement;
+
+    const event = new Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    });
+
+    form.dispatchEvent(event);
+
+    fixture.detectChanges();
+
+    expect(event.defaultPrevented).toBe(true);
+
+    expect(participantServiceMock.join).toHaveBeenCalledWith('invite-123', {
+      name: 'Arthur',
+    });
+
+    expect(fixture.componentInstance.joinResult()).toEqual(participant);
+
+    expect(fixture.nativeElement.textContent).toContain('Você está dentro!');
+
+    expect(fixture.componentInstance.accessUrl()).toBe(
+      `${window.location.origin}/acesso/test-token`,
+    );
+  });
+
+  it('should reject blank names', () => {
+    const fixture = createComponent();
+
+    fixture.componentInstance.nameControl.setValue('   ');
+
+    fixture.componentInstance.joinEvent();
+
+    fixture.detectChanges();
+
+    expect(participantServiceMock.join).not.toHaveBeenCalled();
+
+    expect(fixture.nativeElement.textContent).toContain('Informe um nome válido.');
+  });
+
+  it('should handle registration closing before joining', () => {
+    participantServiceMock.join.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+
+    const fixture = createComponent();
+
+    fixture.componentInstance.nameControl.setValue('Arthur');
+
+    fixture.componentInstance.joinEvent();
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Inscrições encerradas');
+
+    expect(fixture.componentInstance.joinResult()).toBeNull();
   });
 });

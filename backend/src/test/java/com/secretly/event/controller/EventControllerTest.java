@@ -31,7 +31,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.secretly.participant.controller.ParticipantController;
+import com.secretly.participant.service.ParticipantService;
+import com.secretly.participant.dto.JoinEventRequest;
+import com.secretly.participant.dto.JoinEventResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -46,8 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({
                 EventController.class,
                 AuthController.class,
-                PublicInviteController.class
+                PublicInviteController.class,
+                ParticipantController.class
 })
+
 @Import(SecurityConfig.class)
 @WithMockUser(username = "testes@secretly.com", roles = "HOST")
 class EventControllerTest {
@@ -692,5 +697,86 @@ class EventControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(content().contentType(MediaType.IMAGE_PNG))
                                 .andExpect(content().bytes(image));
+        }
+
+        @MockitoBean
+        private ParticipantService participantService;
+
+        private MockHttpServletRequestBuilder joinWithCsrf(
+                        UUID inviteCode) throws Exception {
+
+                Cookie csrfCookie = mockMvc
+                                .perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                return post("/api/invites/{inviteCode}/join", inviteCode)
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                .contentType(MediaType.APPLICATION_JSON);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldAllowAnonymousGuestToJoin() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                when(participantService.join(
+                                eq(inviteCode),
+                                any(JoinEventRequest.class)))
+                                .thenReturn(new JoinEventResponse(
+                                                participantId,
+                                                "Arthur",
+                                                "Amigo secreto",
+                                                "test-access-token"));
+
+                mockMvc.perform(
+                                joinWithCsrf(inviteCode)
+                                                .content("""
+                                                                {"name":"Arthur"}
+                                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"))
+                                .andExpect(jsonPath("$.participantId")
+                                                .value(participantId.toString()))
+                                .andExpect(jsonPath("$.name").value("Arthur"))
+                                .andExpect(jsonPath("$.accessToken")
+                                                .value("test-access-token"))
+                                .andExpect(jsonPath("$.accessTokenHash")
+                                                .doesNotExist());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectJoiningWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                post("/api/invites/{inviteCode}/join",
+                                                UUID.randomUUID())
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"name":"Arthur"}
+                                                                """))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectJoiningWithBlankName() throws Exception {
+                mockMvc.perform(
+                                joinWithCsrf(UUID.randomUUID())
+                                                .content("""
+                                                                {"name":"   "}
+                                                                """))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(participantService);
         }
 }

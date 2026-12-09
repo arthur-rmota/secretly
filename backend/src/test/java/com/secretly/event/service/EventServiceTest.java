@@ -13,7 +13,9 @@ import com.secretly.event.dto.EventSummaryResponse;
 import java.util.List;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-
+import com.secretly.participant.dto.JoinEventRequest;
+import com.secretly.participant.service.ParticipantService;
+import com.secretly.participant.security.GuestAccessToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -820,5 +822,116 @@ class EventServiceTest {
                 assertEquals(
                                 "/api/invites/" + event.getInviteCode() + "/cover",
                                 response.coverUrl());
+        }
+
+        @Autowired
+        private ParticipantService participantService;
+
+        @Test
+        void shouldJoinEventWithoutUserAccount() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var response = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("  João Silva  "));
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Participant participant = participantRepository
+                                .findById(response.participantId())
+                                .orElseThrow();
+
+                assertEquals("João Silva", participant.getName());
+                assertEquals(event.getId(), participant.getEvent().getId());
+                assertNull(participant.getUser());
+
+                assertNotNull(response.accessToken());
+                assertEquals(43, response.accessToken().length());
+
+                assertEquals(
+                                GuestAccessToken.hash(response.accessToken()),
+                                participant.getAccessTokenHash());
+
+                assertNotEquals(
+                                response.accessToken(),
+                                participant.getAccessTokenHash());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "REGISTRATION_CLOSED",
+                        "DRAWN",
+                        "CLOSED"
+        })
+        void shouldRejectJoiningUnavailableEvent(EventStatus status) {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                long before = participantRepository.count();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.join(
+                                                event.getInviteCode(),
+                                                new JoinEventRequest("Convidado")));
+
+                assertEquals(
+                                HttpStatus.CONFLICT,
+                                exception.getStatusCode());
+
+                assertEquals(before, participantRepository.count());
+        }
+
+        @Test
+        void shouldRejectJoiningUnknownInvite() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.join(
+                                                UUID.randomUUID(),
+                                                new JoinEventRequest("Convidado")));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldGenerateDifferentTokensForDifferentEvents() {
+                User host = createHost("Anfitrião");
+
+                Event first = createTestEvent(
+                                host, "Evento 1", null, null, null);
+
+                Event second = createTestEvent(
+                                host, "Evento 2", null, null, null);
+
+                var firstParticipant = participantService.join(
+                                first.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                var secondParticipant = participantService.join(
+                                second.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                assertNotEquals(
+                                firstParticipant.participantId(),
+                                secondParticipant.participantId());
+
+                assertNotEquals(
+                                firstParticipant.accessToken(),
+                                secondParticipant.accessToken());
         }
 }
