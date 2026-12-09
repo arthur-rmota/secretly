@@ -113,4 +113,16 @@ public class EventController {
                                                 coverAction,
                                                 cover));
         }
+
+        @PostMapping("/{eventId}/close")
+        public ResponseEntity<EventSummaryResponse> close(
+                        Principal principal,
+                        @PathVariable UUID eventId) {
+
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.close(
+                                                principal.getName(),
+                                                eventId));
+        }
 }
