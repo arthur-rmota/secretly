@@ -100,7 +100,7 @@ export class ParticipantList implements OnInit {
   });
 
   openEdit(participant: ParticipantSummary, dialog: HTMLDialogElement): void {
-    if (!this.canEdit() || this.saving()) {
+    if (!this.canEdit() || this.saving() || this.removing()) {
       return;
     }
 
@@ -200,6 +200,98 @@ export class ParticipantList implements OnInit {
   }
   onEditDialogClick(event: MouseEvent, dialog: HTMLDialogElement): void {
     if (!this.saving() && event.target === dialog) {
+      dialog.close();
+    }
+  }
+  readonly participantToRemove = signal<ParticipantSummary | null>(null);
+
+  readonly removing = signal(false);
+
+  readonly removeError = signal('');
+  openRemove(participant: ParticipantSummary, dialog: HTMLDialogElement): void {
+    if (!this.canEdit() || participant.host || this.saving() || this.removing()) {
+      return;
+    }
+
+    this.participantToRemove.set(participant);
+    this.removeError.set('');
+
+    dialog.showModal();
+  }
+  removeParticipant(dialog: HTMLDialogElement): void {
+    const participant = this.participantToRemove();
+
+    if (!participant || participant.host || !this.canEdit() || this.saving() || this.removing()) {
+      return;
+    }
+
+    const eventId = this.eventId();
+
+    this.removing.set(true);
+    this.removeError.set('');
+
+    this.participantService
+      .remove(eventId, participant.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+
+        finalize(() => this.removing.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          if (this.eventId() !== eventId) {
+            dialog.close();
+            return;
+          }
+
+          this.state.update((view) => {
+            if (view.status !== 'ready') {
+              return view;
+            }
+
+            return {
+              ...view,
+
+              participants: view.participants.filter((item) => item.id !== participant.id),
+            };
+          });
+
+          dialog.close();
+
+          this.participantToRemove.set(null);
+        },
+
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.authService.clearSession();
+
+            dialog.close();
+
+            void this.router.navigateByUrl('/login', {
+              replaceUrl: true,
+            });
+
+            return;
+          }
+
+          if (error.status === 404) {
+            this.removeError.set('Participante não encontrado. Atualize a lista.');
+
+            return;
+          }
+
+          if (error.status === 409) {
+            this.removeError.set('A remoção não é permitida no estado atual do evento.');
+
+            return;
+          }
+
+          this.removeError.set('Não foi possível remover o participante. Tente novamente.');
+        },
+      });
+  }
+  onRemoveDialogClick(event: MouseEvent, dialog: HTMLDialogElement): void {
+    if (!this.removing() && event.target === dialog) {
       dialog.close();
     }
   }

@@ -57,4 +57,15 @@ export class ParticipantService {
         ),
       );
   }
+  remove(eventId: string, participantId: string): Observable<void> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.delete<void>(
+            `/api/events/${encodeURIComponent(eventId)}/participants/${encodeURIComponent(participantId)}`,
+          ),
+        ),
+      );
+  }
 }

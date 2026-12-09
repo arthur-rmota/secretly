@@ -139,6 +139,31 @@
                 </svg>
               </button>
             }
+            @if (canEdit() && !participant.host) {
+              <button
+                type="button"
+                class="remove-button"
+                [disabled]="removing() || saving()"
+                [attr.aria-label]="'Remover ' + participant.name"
+                title="Remover participante"
+                (click)="openRemove(participant, removeDialog)"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18M19 6v14H5V6M9 6V3h6v3" />
+                  <path d="M10 10v6M14 10v6" />
+                </svg>
+              </button>
+            }
           </li>
         } @empty {
           <li class="empty-message">Nenhum participante encontrado.</li>
@@ -235,4 +260,77 @@
       </button>
     </div>
   </form>
+</dialog>
+<dialog
+  #removeDialog
+  class="edit-dialog remove-dialog"
+  aria-labelledby="remove-title"
+  aria-describedby="remove-description"
+  (click)="onRemoveDialogClick($event, removeDialog)"
+  (cancel)="removing() && $event.preventDefault()"
+>
+  <div class="edit-dialog-content">
+    <div class="edit-dialog-icon remove-dialog-icon">
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M16 11h6" />
+      </svg>
+    </div>
+
+    <header class="edit-dialog-header">
+      <h2 id="remove-title">Remover participante?</h2>
+
+      <p id="remove-description">
+        Tem certeza de que deseja remover
+        <strong>{{ participantToRemove()?.name }}</strong>
+        deste amigo secreto?
+      </p>
+    </header>
+
+    <div class="remove-warning">
+      <p>O acesso individual será invalidado.</p>
+
+      <p>Para participar novamente, será necessário entrar pelo convite do evento.</p>
+
+      <strong>Esta ação não pode ser desfeita.</strong>
+    </div>
+
+    @if (removeError()) {
+      <p class="edit-error" role="alert">
+        {{ removeError() }}
+      </p>
+    }
+
+    <div class="edit-dialog-actions">
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="removing()"
+        (click)="removeDialog.close()"
+        autofocus
+      >
+        Cancelar
+      </button>
+
+      <button
+        type="button"
+        class="danger-button"
+        [disabled]="removing() || !canEdit()"
+        (click)="removeParticipant(removeDialog)"
+      >
+        {{ removing() ? 'Removendo...' : 'Remover' }}
+      </button>
+    </div>
+  </div>
 </dialog>
