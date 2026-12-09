@@ -568,4 +568,50 @@ class EventControllerTest {
                                 eq(CoverAction.REPLACE),
                                 any(MultipartFile.class));
         }
+
+        @Test
+        void shouldCloseEvent() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                var response = new EventSummaryResponse(
+                                eventId,
+                                "Amigo secreto",
+                                null,
+                                null,
+                                null,
+                                BudgetMode.NONE,
+                                null,
+                                null,
+                                EventStatus.CLOSED,
+                                Instant.now());
+
+                when(eventService.close(EMAIL, eventId))
+                                .thenReturn(response);
+
+                Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+                                .andExpect(status().isNoContent())
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                mockMvc.perform(
+                                post("/api/events/{eventId}/close", eventId)
+                                                .cookie(csrfCookie)
+                                                .header("X-XSRF-TOKEN", csrfCookie.getValue()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("CLOSED"));
+
+                verify(eventService).close(EMAIL, eventId);
+        }
+
+        @Test
+        void shouldRejectClosingEventWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                post("/api/events/{eventId}/close", UUID.randomUUID()))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(eventService);
+        }
 }

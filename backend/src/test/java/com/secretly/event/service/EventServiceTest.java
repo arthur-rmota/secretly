@@ -609,4 +609,107 @@ class EventServiceTest {
                 assertEquals(0, response.budgetMin().compareTo(
                                 new BigDecimal("100.00")));
         }
+
+        @Test
+        void shouldCloseDrawnEvent() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = 'DRAWN' WHERE id = ?",
+                                event.getId());
+
+                entityManager.clear();
+
+                var response = eventService.close(
+                                host.getEmail(),
+                                event.getId());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                Event closed = eventRepository
+                                .findById(event.getId())
+                                .orElseThrow();
+
+                assertEquals(EventStatus.CLOSED, response.status());
+                assertEquals(EventStatus.CLOSED, closed.getStatus());
+                assertEquals(event.getName(), closed.getName());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN",
+                        "REGISTRATION_CLOSED"
+        })
+        void shouldRejectClosingEventBeforeDraw(EventStatus status) {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.close(
+                                                host.getEmail(),
+                                                event.getId()));
+
+                assertEquals(
+                                HttpStatus.CONFLICT,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectClosingAnotherHostEvent() {
+                User owner = createHost("Organizador");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Evento privado", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = 'DRAWN' WHERE id = ?",
+                                event.getId());
+
+                entityManager.clear();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.close(
+                                                otherHost.getEmail(),
+                                                event.getId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldAllowClosingAlreadyClosedEvent() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = 'CLOSED' WHERE id = ?",
+                                event.getId());
+
+                entityManager.clear();
+
+                var response = eventService.close(
+                                host.getEmail(),
+                                event.getId());
+
+                assertEquals(EventStatus.CLOSED, response.status());
+        }
 }
