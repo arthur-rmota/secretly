@@ -1,39 +1,19 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
-
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { WishCreate } from '../../../wish/components/wish-create/wish-create';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import {
-  catchError,
-  combineLatest,
-  map,
-  of,
-  startWith,
-  Subject,
-  switchMap,
-} from 'rxjs';
+import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { ParticipantService } from '../../services/participant.service';
 import { GuestSessionResponse } from '../../models/participant.model';
 
 import { EventService } from '../../../events/services/event.service';
 
-import {
-  EventStatus,
-  PublicInviteResponse,
-} from '../../../events/models/event.model';
+import { EventStatus, PublicInviteResponse } from '../../../events/models/event.model';
 
-import {
-  formatEventDate,
-  formatEventBudget,
-} from '../../../events/utils/event-display';
+import { formatEventDate, formatEventBudget } from '../../../events/utils/event-display';
 
 type DashboardState =
   | { status: 'loading' }
@@ -47,12 +27,9 @@ type DashboardState =
 
 @Component({
   selector: 'app-guest-dashboard',
-  imports: [RouterLink],
+  imports: [RouterLink, WishCreate],
   templateUrl: './guest-dashboard.html',
-  styleUrls: [
-    '../../../events/pages/public-invite/public-invite.scss',
-    './guest-dashboard.scss',
-  ],
+  styleUrls: ['../../../events/pages/public-invite/public-invite.scss', './guest-dashboard.scss'],
 })
 export class GuestDashboard implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -79,10 +56,7 @@ export class GuestDashboard implements OnInit {
   };
 
   ngOnInit(): void {
-    combineLatest([
-      this.route.paramMap,
-      this.retry$.pipe(startWith(undefined)),
-    ])
+    combineLatest([this.route.paramMap, this.retry$.pipe(startWith(undefined))])
       .pipe(
         switchMap(([params]) => {
           const inviteCode = params.get('inviteCode');
@@ -96,37 +70,33 @@ export class GuestDashboard implements OnInit {
             });
           }
 
-          return this.participantService
-            .getGuestSession(inviteCode)
-            .pipe(
-              switchMap((guest) =>
-                this.eventService
-                  .getPublicInvite(inviteCode)
-                  .pipe(
-                    map((invite): DashboardState => ({
-                      status: 'ready',
-                      guest,
-                      invite,
-                    })),
-                  ),
+          return this.participantService.getGuestSession(inviteCode).pipe(
+            switchMap((guest) =>
+              this.eventService.getPublicInvite(inviteCode).pipe(
+                map((invite): DashboardState => ({
+                  status: 'ready',
+                  guest,
+                  invite,
+                })),
               ),
+            ),
 
-              startWith<DashboardState>({
-                status: 'loading',
-              }),
+            startWith<DashboardState>({
+              status: 'loading',
+            }),
 
-              catchError((error: HttpErrorResponse) => {
-                if (error.status === 401) {
-                  return of<DashboardState>({
-                    status: 'unauthorized',
-                  });
-                }
-
+            catchError((error: HttpErrorResponse) => {
+              if (error.status === 401) {
                 return of<DashboardState>({
-                  status: 'error',
+                  status: 'unauthorized',
                 });
-              }),
-            );
+              }
+
+              return of<DashboardState>({
+                status: 'error',
+              });
+            }),
+          );
         }),
 
         takeUntilDestroyed(this.destroyRef),

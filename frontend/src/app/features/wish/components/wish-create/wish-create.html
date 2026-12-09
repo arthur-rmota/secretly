@@ -1,0 +1,190 @@
+<section class="wish-section">
+  <header class="wish-header">
+    <div class="wish-icon">
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M5 12v9h14v-9M12 8v13" />
+        <path d="M12 8H7a2.5 2.5 0 1 1 2.5-2.5L12 8Z" />
+        <path d="M12 8h5a2.5 2.5 0 1 0-2.5-2.5L12 8Z" />
+      </svg>
+    </div>
+
+    <div>
+      <h2>Minha lista de desejos</h2>
+
+      <p>Ajude seu amigo secreto a escolher.</p>
+    </div>
+  </header>
+
+  @if (success()) {
+    <p class="wish-success" role="status">
+      {{ success() }}
+    </p>
+  }
+
+  @if (!canCreate()) {
+    <p class="closed-message">Este evento foi encerrado. Não é possível adicionar novos desejos.</p>
+  } @else if (!showForm()) {
+    <div class="wish-intro">
+      <div class="intro-icon">
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="8" width="18" height="4" rx="1" />
+          <path d="M5 12v9h14v-9M12 8v13" />
+          <path d="M12 8H7a2.5 2.5 0 1 1 2.5-2.5L12 8Z" />
+          <path d="M12 8h5a2.5 2.5 0 1 0-2.5-2.5L12 8Z" />
+        </svg>
+      </div>
+
+      <div class="intro-text">
+        <h3>O que você gostaria de ganhar?</h3>
+
+        <p>Adicione sugestões de presentes e facilite a escolha do seu amigo secreto.</p>
+      </div>
+
+      <button type="button" class="primary-button add-wish-button" (click)="openForm()">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+
+        Adicionar desejo
+      </button>
+    </div>
+  } @else {
+    <form class="wish-form" [formGroup]="form" (ngSubmit)="submit()">
+      <h3>Adicionar presente</h3>
+
+      <div class="form-field">
+        <label for="wish-name"> Nome do presente * </label>
+
+        <input
+          id="wish-name"
+          type="text"
+          formControlName="name"
+          placeholder="Ex.: Fone de ouvido"
+          maxlength="120"
+          [readOnly]="saving()"
+          [attr.aria-invalid]="
+            form.controls.name.touched &&
+            (form.controls.name.invalid || !form.controls.name.value.trim())
+          "
+        />
+
+        @if (form.controls.name.touched && !form.controls.name.value.trim()) {
+          <span class="field-error"> Informe o nome do presente. </span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="wish-description"> Descrição (opcional) </label>
+
+        <textarea
+          id="wish-description"
+          formControlName="description"
+          placeholder="Cor, tamanho, modelo ou outras preferências..."
+          maxlength="1000"
+          rows="4"
+          [readOnly]="saving()"
+        ></textarea>
+
+        <span class="character-count"> {{ form.controls.description.value.length }}/1000 </span>
+      </div>
+
+      <div class="form-field">
+        <label for="wish-image"> Foto (opcional) </label>
+
+        <div class="image-upload">
+          <input
+            #fileInput
+            id="wish-image"
+            type="file"
+            accept="image/jpeg,image/png"
+            [disabled]="saving()"
+            (change)="selectImage($event)"
+          />
+
+          <span>JPEG ou PNG · até 5 MB</span>
+
+          @if (image()) {
+            <strong>{{ image()?.name }}</strong>
+          }
+
+          @if (image() || imageError()) {
+            <button
+              type="button"
+              class="clear-image"
+              [disabled]="saving()"
+              (click)="clearImage(fileInput)"
+            >
+              Remover foto
+            </button>
+          }
+
+          @if (imageError()) {
+            <p class="field-error" role="alert">
+              {{ imageError() }}
+            </p>
+          }
+        </div>
+      </div>
+
+      <p class="privacy-notice">
+        Antes do sorteio, somente você poderá consultar sua lista de desejos.
+      </p>
+
+      @if (error()) {
+        <p class="wish-error" role="alert">
+          {{ error() }}
+        </p>
+      }
+
+      <div class="form-actions">
+        <button type="button" class="secondary-button" [disabled]="saving()" (click)="cancel()">
+          Cancelar
+        </button>
+
+        <button
+          type="submit"
+          class="primary-button"
+          [disabled]="
+            saving() ||
+            !canCreate() ||
+            form.invalid ||
+            !form.controls.name.value.trim() ||
+            !!imageError()
+          "
+        >
+          {{ saving() ? 'Adicionando...' : 'Adicionar desejo' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

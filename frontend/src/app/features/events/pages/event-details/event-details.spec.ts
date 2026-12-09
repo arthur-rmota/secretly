@@ -8,6 +8,7 @@ import { EventDetails } from './event-details';
 import { EventService } from '../../services/event.service';
 import { EventSummary } from '../../models/event.model';
 import { AuthService } from '../../../auth/services/auth.service';
+import { WishService } from '../../../wish/services/wish.service';
 
 describe('EventDetails', () => {
   const event: EventSummary = {
@@ -79,6 +80,13 @@ describe('EventDetails', () => {
         {
           provide: ParticipantService,
           useValue: participantServiceMock,
+        },
+        {
+          provide: WishService,
+          useValue: {
+            createForHost: vi.fn(),
+            createForGuest: vi.fn(),
+          },
         },
       ],
     }).compileComponents();

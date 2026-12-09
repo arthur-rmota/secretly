@@ -20,6 +20,7 @@ import { AuthService } from '../../../auth/services/auth.service';
 import { EventDetailsContent } from '../../components/event-details-content/event-details-content';
 import { EventInvite } from '../../components/event-invite/event-invite';
 import { ParticipantList } from '../../../participant/components/participant-list/participant-list';
+import { WishCreate } from '../../../wish/components/wish-create/wish-create';
 
 type DetailsState =
   | { status: 'loading' }
@@ -30,7 +31,7 @@ type DetailsState =
 
 @Component({
   selector: 'app-event-details',
-  imports: [RouterLink, EventDetailsContent, EventInvite, ParticipantList],
+  imports: [RouterLink, EventDetailsContent, EventInvite, ParticipantList, WishCreate],
   templateUrl: './event-details.html',
   styleUrl: './event-details.scss',
 })

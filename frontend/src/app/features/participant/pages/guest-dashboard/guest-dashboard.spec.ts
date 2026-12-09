@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
+import { WishService } from '../../../wish/services/wish.service';
 import { GuestDashboard } from './guest-dashboard';
 import { ParticipantService } from '../../services/participant.service';
 import { EventService } from '../../../events/services/event.service';
@@ -67,6 +67,13 @@ describe('GuestDashboard', () => {
         {
           provide: EventService,
           useValue: eventServiceMock,
+        },
+        {
+          provide: WishService,
+          useValue: {
+            createForHost: vi.fn(),
+            createForGuest: vi.fn(),
+          },
         },
       ],
     }).compileComponents();
