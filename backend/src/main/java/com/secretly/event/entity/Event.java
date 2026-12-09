@@ -139,4 +139,8 @@ public class Event {
         this.budgetMin = budgetMin;
         this.budgetMax = budgetMax;
     }
+
+    public void updateCover(String coverImageKey) {
+        this.coverImageKey = coverImageKey;
+    }
 }

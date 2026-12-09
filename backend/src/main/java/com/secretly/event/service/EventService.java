@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.secretly.event.enums.CoverAction;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -249,6 +249,21 @@ public class EventService {
                         String hostEmail,
                         UUID eventId,
                         CreateEventRequest request) {
+                return update(
+                                hostEmail,
+                                eventId,
+                                request,
+                                CoverAction.KEEP,
+                                null);
+        }
+
+        @Transactional
+        public EventSummaryResponse update(
+                        String hostEmail,
+                        UUID eventId,
+                        CreateEventRequest request,
+                        CoverAction coverAction,
+                        MultipartFile cover) {
                 Event event = eventRepository
                                 .findForUpdateByIdAndHost_Email(eventId, hostEmail)
                                 .orElseThrow(() -> new ResponseStatusException(
@@ -268,8 +283,8 @@ public class EventService {
                 }
 
                 validateBudget(request);
-
                 validateBudgetChange(event, request);
+                validateCoverAction(coverAction, cover);
 
                 event.updateInformation(
                                 request.name().strip(),
@@ -278,7 +293,58 @@ public class EventService {
                                 request.budgetMin(),
                                 request.budgetMax());
 
+                applyCoverAction(event, coverAction, cover);
+
                 return toSummaryResponse(event);
+        }
+
+        private void validateCoverAction(
+                        CoverAction action,
+                        MultipartFile cover) {
+                if (action == null) {
+                        throw invalidRequest(
+                                        "Informe a operação da imagem de capa.");
+                }
+
+                if (action == CoverAction.REPLACE) {
+                        if (cover == null || cover.isEmpty()) {
+                                throw invalidRequest(
+                                                "Selecione uma nova imagem de capa.");
+                        }
+
+                        return;
+                }
+
+                if (cover != null) {
+                        throw invalidRequest(
+                                        "A operação selecionada não permite enviar uma imagem.");
+                }
+        }
+
+        private void applyCoverAction(
+                        Event event,
+                        CoverAction action,
+                        MultipartFile cover) {
+                String previousKey = event.getCoverImageKey();
+
+                switch (action) {
+                        case KEEP -> {
+                                return;
+                        }
+
+                        case REMOVE -> {
+                                event.updateCover(null);
+                        }
+
+                        case REPLACE -> {
+                                String newKey = imageStorageService
+                                                .uploadEventCover(cover);
+
+                                event.updateCover(newKey);
+                        }
+                }
+
+                imageStorageService.deleteAfterCommit(previousKey);
         }
 
         private void validateBudgetChange(

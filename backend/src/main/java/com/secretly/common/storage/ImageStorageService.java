@@ -30,211 +30,234 @@ import java.util.UUID;
 @Service
 public class ImageStorageService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ImageStorageService.class);
+        private static final Logger LOGGER = LoggerFactory.getLogger(ImageStorageService.class);
 
-    private static final long MAX_BYTES = 5 * 1024 * 1024;
+        private static final long MAX_BYTES = 5 * 1024 * 1024;
 
-    private static final long MAX_PIXELS = 12_000_000;
+        private static final long MAX_PIXELS = 12_000_000;
 
-    private final S3Client s3Client;
-    private final String bucket;
+        private final S3Client s3Client;
+        private final String bucket;
 
-    public ImageStorageService(
-            S3Client s3Client,
-            @Value("${app.storage.bucket}") String bucket) {
-        this.s3Client = s3Client;
-        this.bucket = bucket;
-    }
-
-    public String uploadEventCover(MultipartFile file) {
-
-        if (file.isEmpty() || file.getSize() > MAX_BYTES) {
-            throw invalidImage(
-                    "A imagem deve possuir até 5 MB.");
+        public ImageStorageService(
+                        S3Client s3Client,
+                        @Value("${app.storage.bucket}") String bucket) {
+                this.s3Client = s3Client;
+                this.bucket = bucket;
         }
 
-        ValidatedImage image = validateImage(file);
+        public String uploadEventCover(MultipartFile file) {
 
-        String key = "events/covers/"
-                + UUID.randomUUID()
-                + "."
-                + image.extension();
-
-        registerRollbackCleanup(key);
-
-        try {
-            s3Client.putObject(
-                    request -> request
-                            .bucket(bucket)
-                            .key(key)
-                            .contentType(image.contentType()),
-                    RequestBody.fromBytes(image.content()));
-
-            return key;
-
-        } catch (SdkException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Não foi possível armazenar a imagem.",
-                    exception);
-        }
-    }
-
-    private ValidatedImage validateImage(MultipartFile file) {
-
-        try (
-                var input = new MemoryCacheImageInputStream(
-                        new ByteArrayInputStream(file.getBytes()));
-                var output = new ByteArrayOutputStream()) {
-
-            var readers = ImageIO.getImageReaders(input);
-
-            if (!readers.hasNext()) {
-                throw invalidImage("Arquivo de imagem inválido.");
-            }
-
-            ImageReader reader = readers.next();
-
-            try {
-                reader.setInput(input, true, true);
-
-                String format = reader.getFormatName()
-                        .toLowerCase(Locale.ROOT);
-
-                boolean jpeg = format.equals("jpeg")
-                        || format.equals("jpg");
-
-                boolean png = format.equals("png");
-
-                if (!jpeg && !png) {
-                    throw invalidImage(
-                            "Utilize uma imagem JPEG ou PNG.");
+                if (file.isEmpty() || file.getSize() > MAX_BYTES) {
+                        throw invalidImage(
+                                        "A imagem deve possuir até 5 MB.");
                 }
 
-                long pixels = (long) reader.getWidth(0)
-                        * reader.getHeight(0);
+                ValidatedImage image = validateImage(file);
 
-                if (pixels <= 0 || pixels > MAX_PIXELS) {
-                    throw invalidImage(
-                            "A imagem deve possuir até 12 megapixels.");
+                String key = "events/covers/"
+                                + UUID.randomUUID()
+                                + "."
+                                + image.extension();
+
+                registerRollbackCleanup(key);
+
+                try {
+                        s3Client.putObject(
+                                        request -> request
+                                                        .bucket(bucket)
+                                                        .key(key)
+                                                        .contentType(image.contentType()),
+                                        RequestBody.fromBytes(image.content()));
+
+                        return key;
+
+                } catch (SdkException exception) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.SERVICE_UNAVAILABLE,
+                                        "Não foi possível armazenar a imagem.",
+                                        exception);
                 }
-
-                BufferedImage image = reader.read(0);
-
-                String extension = jpeg ? "jpg" : "png";
-
-                String contentType = jpeg
-                        ? "image/jpeg"
-                        : "image/png";
-
-                boolean encoded = ImageIO.write(
-                        image,
-                        jpeg ? "jpeg" : "png",
-                        output);
-
-                if (!encoded || output.size() > MAX_BYTES) {
-                    throw invalidImage(
-                            "Não foi possível processar a imagem.");
-                }
-
-                return new ValidatedImage(
-                        output.toByteArray(),
-                        extension,
-                        contentType);
-
-            } finally {
-                reader.dispose();
-            }
-
-        } catch (IOException | IllegalArgumentException exception) {
-            throw invalidImage("Arquivo de imagem inválido.");
-        }
-    }
-
-    private void registerRollbackCleanup(String key) {
-
-        if (!TransactionSynchronizationManager
-                .isActualTransactionActive()) {
-            throw new IllegalStateException(
-                    "O upload exige uma transação ativa.");
         }
 
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
+        private ValidatedImage validateImage(MultipartFile file) {
 
-                    @Override
-                    public void afterCompletion(int status) {
+                try (
+                                var input = new MemoryCacheImageInputStream(
+                                                new ByteArrayInputStream(file.getBytes()));
+                                var output = new ByteArrayOutputStream()) {
 
-                        if (status == STATUS_ROLLED_BACK) {
-                            deleteQuietly(key);
+                        var readers = ImageIO.getImageReaders(input);
+
+                        if (!readers.hasNext()) {
+                                throw invalidImage("Arquivo de imagem inválido.");
                         }
-                    }
-                });
-    }
 
-    private void deleteQuietly(String key) {
-        try {
-            s3Client.deleteObject(request -> request
-                    .bucket(bucket)
-                    .key(key));
+                        ImageReader reader = readers.next();
 
-        } catch (SdkException exception) {
-            LOGGER.warn(
-                    "Não foi possível remover a imagem: {}",
-                    key);
+                        try {
+                                reader.setInput(input, true, true);
+
+                                String format = reader.getFormatName()
+                                                .toLowerCase(Locale.ROOT);
+
+                                boolean jpeg = format.equals("jpeg")
+                                                || format.equals("jpg");
+
+                                boolean png = format.equals("png");
+
+                                if (!jpeg && !png) {
+                                        throw invalidImage(
+                                                        "Utilize uma imagem JPEG ou PNG.");
+                                }
+
+                                long pixels = (long) reader.getWidth(0)
+                                                * reader.getHeight(0);
+
+                                if (pixels <= 0 || pixels > MAX_PIXELS) {
+                                        throw invalidImage(
+                                                        "A imagem deve possuir até 12 megapixels.");
+                                }
+
+                                BufferedImage image = reader.read(0);
+
+                                String extension = jpeg ? "jpg" : "png";
+
+                                String contentType = jpeg
+                                                ? "image/jpeg"
+                                                : "image/png";
+
+                                boolean encoded = ImageIO.write(
+                                                image,
+                                                jpeg ? "jpeg" : "png",
+                                                output);
+
+                                if (!encoded || output.size() > MAX_BYTES) {
+                                        throw invalidImage(
+                                                        "Não foi possível processar a imagem.");
+                                }
+
+                                return new ValidatedImage(
+                                                output.toByteArray(),
+                                                extension,
+                                                contentType);
+
+                        } finally {
+                                reader.dispose();
+                        }
+
+                } catch (IOException | IllegalArgumentException exception) {
+                        throw invalidImage("Arquivo de imagem inválido.");
+                }
         }
-    }
 
-    private ResponseStatusException invalidImage(String message) {
-        return new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                message);
-    }
+        private void registerRollbackCleanup(String key) {
 
-    private record ValidatedImage(
-            byte[] content,
-            String extension,
-            String contentType) {
-    }
+                if (!TransactionSynchronizationManager
+                                .isActualTransactionActive()) {
+                        throw new IllegalStateException(
+                                        "O upload exige uma transação ativa.");
+                }
 
-    public StoredImage downloadImage(String key) {
-        try {
-            var image = s3Client.getObjectAsBytes(
-                    GetObjectRequest.builder()
-                            .bucket(bucket)
-                            .key(key)
-                            .build());
+                TransactionSynchronizationManager.registerSynchronization(
+                                new TransactionSynchronization() {
 
-            String contentType = key.endsWith(".png")
-                    ? "image/png"
-                    : "image/jpeg";
+                                        @Override
+                                        public void afterCompletion(int status) {
 
-            return new StoredImage(
-                    image.asByteArray(),
-                    contentType);
-
-        } catch (S3Exception exception) {
-            if (exception.statusCode() == 404) {
-                throw new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Imagem não encontrada.");
-            }
-
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Não foi possível carregar a imagem.",
-                    exception);
-
-        } catch (SdkException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Não foi possível carregar a imagem.",
-                    exception);
+                                                if (status == STATUS_ROLLED_BACK) {
+                                                        deleteQuietly(key);
+                                                }
+                                        }
+                                });
         }
-    }
 
-    public record StoredImage(
-            byte[] content,
-            String contentType) {
-    }
+        private void deleteQuietly(String key) {
+                try {
+                        s3Client.deleteObject(request -> request
+                                        .bucket(bucket)
+                                        .key(key));
+
+                } catch (SdkException exception) {
+                        LOGGER.warn(
+                                        "Não foi possível remover a imagem: {}",
+                                        key);
+                }
+        }
+
+        private ResponseStatusException invalidImage(String message) {
+                return new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                message);
+        }
+
+        private record ValidatedImage(
+                        byte[] content,
+                        String extension,
+                        String contentType) {
+        }
+
+        public StoredImage downloadImage(String key) {
+                try {
+                        var image = s3Client.getObjectAsBytes(
+                                        GetObjectRequest.builder()
+                                                        .bucket(bucket)
+                                                        .key(key)
+                                                        .build());
+
+                        String contentType = key.endsWith(".png")
+                                        ? "image/png"
+                                        : "image/jpeg";
+
+                        return new StoredImage(
+                                        image.asByteArray(),
+                                        contentType);
+
+                } catch (S3Exception exception) {
+                        if (exception.statusCode() == 404) {
+                                throw new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Imagem não encontrada.");
+                        }
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.SERVICE_UNAVAILABLE,
+                                        "Não foi possível carregar a imagem.",
+                                        exception);
+
+                } catch (SdkException exception) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.SERVICE_UNAVAILABLE,
+                                        "Não foi possível carregar a imagem.",
+                                        exception);
+                }
+        }
+
+        public record StoredImage(
+                        byte[] content,
+                        String contentType) {
+        }
+
+        public void deleteAfterCommit(String key) {
+
+                if (key == null) {
+                        return;
+                }
+
+                if (!TransactionSynchronizationManager
+                                .isActualTransactionActive()) {
+
+                        throw new IllegalStateException(
+                                        "A remoção exige uma transação ativa.");
+                }
+
+                TransactionSynchronizationManager.registerSynchronization(
+                                new TransactionSynchronization() {
+
+                                        @Override
+                                        public void afterCommit() {
+                                                deleteQuietly(key);
+                                        }
+                                });
+        }
 }
