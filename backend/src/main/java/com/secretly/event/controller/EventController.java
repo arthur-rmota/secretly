@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
+import com.secretly.event.enums.CoverAction;
 import java.security.Principal;
 
 @RestController
@@ -82,5 +82,35 @@ public class EventController {
                                 principal.getName(),
                                 request,
                                 cover);
+        }
+
+        @PutMapping(value = "/{eventId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+        public ResponseEntity<EventSummaryResponse> update(
+                        Principal principal,
+                        @PathVariable UUID eventId,
+                        @Valid @RequestBody CreateEventRequest request) {
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.update(
+                                                principal.getName(),
+                                                eventId,
+                                                request));
+        }
+
+        @PutMapping(value = "/{eventId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public ResponseEntity<EventSummaryResponse> updateWithCover(
+                        Principal principal,
+                        @PathVariable UUID eventId,
+                        @Valid @RequestPart("event") CreateEventRequest request,
+                        @RequestParam("coverAction") CoverAction coverAction,
+                        @RequestPart(value = "cover", required = false) MultipartFile cover) {
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.update(
+                                                principal.getName(),
+                                                eventId,
+                                                request,
+                                                coverAction,
+                                                cover));
         }
 }
