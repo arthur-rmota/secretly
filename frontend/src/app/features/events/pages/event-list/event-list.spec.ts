@@ -248,4 +248,14 @@ describe('EventList', () => {
 
     expect(response.observed).toBe(false);
   });
+  it('should provide navigation to event details', () => {
+    eventServiceMock.listMyEvents.mockReturnValue(of([event]));
+
+    component.loadEvents();
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('.event-link') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe(`/eventos/${event.id}`);
+  });
 });

@@ -193,4 +193,23 @@ describe('EventService', () => {
       status: 401,
     });
   });
+  it('should retrieve event details by ID', async () => {
+    const event: EventSummary = {
+      ...request,
+      id: 'event-123',
+      coverUrl: null,
+      status: 'OPEN',
+      createdAt: '2026-12-08T12:00:00Z',
+    };
+
+    const result = firstValueFrom(service.getDetails(event.id));
+
+    const eventRequest = httpTesting.expectOne('/api/events/event-123');
+
+    expect(eventRequest.request.method).toBe('GET');
+
+    eventRequest.flush(event);
+
+    expect(await result).toEqual(event);
+  });
 });
