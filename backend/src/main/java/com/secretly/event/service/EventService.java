@@ -1,5 +1,6 @@
 package com.secretly.event.service;
 
+import com.secretly.event.dto.EventInviteResponse;
 import com.secretly.event.dto.CreateEventRequest;
 import com.secretly.event.dto.CreateEventResponse;
 import com.secretly.event.entity.Event;
@@ -403,5 +404,17 @@ public class EventService {
                 event.close();
 
                 return toSummaryResponse(event);
+        }
+
+        @Transactional(readOnly = true)
+        public EventInviteResponse getInvite(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = findOwnedEvent(hostEmail, eventId);
+
+                return new EventInviteResponse(
+                                event.getInviteCode(),
+                                event.getStatus() == EventStatus.OPEN);
         }
 }

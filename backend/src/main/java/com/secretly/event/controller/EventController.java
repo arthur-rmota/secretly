@@ -2,6 +2,7 @@ package com.secretly.event.controller;
 
 import com.secretly.event.dto.CreateEventRequest;
 import com.secretly.event.dto.CreateEventResponse;
+import com.secretly.event.dto.EventInviteResponse;
 import com.secretly.event.service.EventService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -122,6 +123,18 @@ public class EventController {
                 return ResponseEntity.ok()
                                 .cacheControl(CacheControl.noStore())
                                 .body(eventService.close(
+                                                principal.getName(),
+                                                eventId));
+        }
+
+        @GetMapping("/{eventId}/invite")
+        public ResponseEntity<EventInviteResponse> getInvite(
+                        Principal principal,
+                        @PathVariable UUID eventId) {
+
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(eventService.getInvite(
                                                 principal.getName(),
                                                 eventId));
         }
