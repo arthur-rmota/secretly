@@ -144,4 +144,73 @@ describe('ParticipantService', () => {
 
     expect(await result).toEqual(participants);
   });
+  it('should request CSRF before renaming a participant', async () => {
+    const participant = {
+      id: 'participant-123',
+      name: 'Felipe',
+      host: false,
+    };
+
+    const url = '/api/events/event-123/participants/participant-123/name';
+
+    const result = firstValueFrom(
+      service.updateName('event-123', 'participant-123', { name: 'Felipe' }),
+    );
+
+    const csrf = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrf.request.method).toBe('GET');
+
+    httpTesting.expectNone(url);
+
+    csrf.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const request = httpTesting.expectOne(url);
+
+    expect(request.request.method).toBe('PATCH');
+
+    expect(request.request.body).toEqual({
+      name: 'Felipe',
+    });
+
+    request.flush(participant);
+
+    expect(await result).toEqual(participant);
+  });
+  it('should request CSRF before renaming a participant', async () => {
+    const participant = {
+      id: 'participant-123',
+      name: 'Felipe',
+      host: false,
+    };
+
+    const url = '/api/events/event-123/participants/participant-123/name';
+
+    const result = firstValueFrom(
+      service.updateName('event-123', 'participant-123', { name: 'Felipe' }),
+    );
+
+    const csrf = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrf.request.method).toBe('GET');
+
+    httpTesting.expectNone(url);
+
+    csrf.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const request = httpTesting.expectOne(url);
+
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ name: 'Felipe' });
+
+    request.flush(participant);
+
+    expect(await result).toEqual(participant);
+  });
 });
