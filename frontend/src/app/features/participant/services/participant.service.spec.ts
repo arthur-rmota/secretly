@@ -60,4 +60,26 @@ describe('ParticipantService', () => {
 
     expect(await result).toEqual(response);
   });
+
+  it('should retrieve the existing guest session', async () => {
+    const session = {
+      participantId: 'participant-123',
+      name: 'Arthur',
+      inviteCode: 'invite-123',
+      eventName: 'Amigo secreto',
+      eventStatus: 'OPEN',
+    };
+
+    const result = firstValueFrom(service.getGuestSession('invite-123'));
+
+    const request = httpTesting.expectOne('/api/guest/invite-123/me');
+
+    expect(request.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/auth/csrf');
+
+    request.flush(session);
+
+    expect(await result).toEqual(session);
+  });
 });

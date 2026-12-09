@@ -934,4 +934,122 @@ class EventServiceTest {
                                 firstParticipant.accessToken(),
                                 secondParticipant.accessToken());
         }
+
+        @Test
+        void shouldRecognizeGuestWithValidToken() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var participant = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var session = participantService.getGuestSession(
+                                event.getInviteCode(),
+                                participant.accessToken());
+
+                assertEquals(
+                                participant.participantId(),
+                                session.participantId());
+
+                assertEquals("Arthur", session.name());
+                assertEquals(event.getInviteCode(), session.inviteCode());
+                assertEquals("Amigo secreto", session.eventName());
+                assertEquals(EventStatus.OPEN, session.eventStatus());
+        }
+
+        @Test
+        void shouldRejectGuestWithoutToken() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.getGuestSession(
+                                                UUID.randomUUID(), null));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectInvalidGuestToken() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.getGuestSession(
+                                                UUID.randomUUID(), "invalid-token"));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectUnknownGuestToken() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.getGuestSession(
+                                                UUID.randomUUID(),
+                                                GuestAccessToken.generate()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectGuestAccessToAnotherEvent() {
+                User host = createHost("Anfitrião");
+
+                Event first = createTestEvent(
+                                host, "Evento 1", null, null, null);
+
+                Event second = createTestEvent(
+                                host, "Evento 2", null, null, null);
+
+                var participant = participantService.join(
+                                first.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.getGuestSession(
+                                                second.getInviteCode(),
+                                                participant.accessToken()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectAccessFromRemovedParticipant() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var participant = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                participantRepository.deleteById(
+                                participant.participantId());
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.getGuestSession(
+                                                event.getInviteCode(),
+                                                participant.accessToken()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
 }

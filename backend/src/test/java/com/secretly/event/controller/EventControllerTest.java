@@ -1,5 +1,6 @@
 package com.secretly.event.controller;
 
+import com.secretly.participant.dto.GuestSessionResponse;
 import com.secretly.event.dto.EventInviteResponse;
 import com.secretly.event.dto.PublicInviteResponse;
 import com.secretly.event.enums.CoverAction;
@@ -741,6 +742,14 @@ class EventControllerTest {
                                                                 {"name":"Arthur"}
                                                                 """))
                                 .andExpect(status().isCreated())
+                                .andExpect(cookie().exists("SECRETLY_GUEST"))
+                                .andExpect(cookie().httpOnly("SECRETLY_GUEST", true))
+                                .andExpect(cookie().path(
+                                                "SECRETLY_GUEST",
+                                                "/api/guest/" + inviteCode))
+                                .andExpect(cookie().maxAge(
+                                                "SECRETLY_GUEST",
+                                                90 * 24 * 60 * 60))
                                 .andExpect(header().string(
                                                 "Cache-Control", "no-store"))
                                 .andExpect(jsonPath("$.participantId")
@@ -778,5 +787,63 @@ class EventControllerTest {
                                 .andExpect(status().isBadRequest());
 
                 verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldReturnAuthenticatedGuestSession() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                when(participantService.getGuestSession(
+                                inviteCode, "test-token"))
+                                .thenReturn(new GuestSessionResponse(
+                                                participantId,
+                                                "Arthur",
+                                                inviteCode,
+                                                "Amigo secreto",
+                                                EventStatus.OPEN));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/me", inviteCode)
+                                                .cookie(new Cookie(
+                                                                "SECRETLY_GUEST",
+                                                                "test-token")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.participantId")
+                                                .value(participantId.toString()))
+                                .andExpect(jsonPath("$.name").value("Arthur"))
+                                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                                .andExpect(jsonPath("$.accessTokenHash").doesNotExist())
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectGuestSessionWithoutCookie() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+
+                when(participantService.getGuestSession(
+                                inviteCode, null))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/me", inviteCode))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldNotGrantHostPermissionsToGuest() throws Exception {
+                mockMvc.perform(
+                                get("/api/events")
+                                                .cookie(new Cookie(
+                                                                "SECRETLY_GUEST",
+                                                                "test-token")))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(eventService);
         }
 }
