@@ -1,11 +1,12 @@
 package com.secretly.participant.repository;
 
 import com.secretly.participant.entity.Participant;
-
 import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.UUID;
+import java.util.Optional;
 
 public interface ParticipantRepository
-        extends JpaRepository<Participant, UUID> {
+                extends JpaRepository<Participant, UUID> {
+        Optional<Participant> findByAccessTokenHash(
+                        String accessTokenHash);
 }

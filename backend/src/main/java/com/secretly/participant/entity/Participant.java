@@ -33,17 +33,30 @@ public class Participant {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "access_token_hash", length = 64, unique = true)
+    private String accessTokenHash;
+
     protected Participant() {
     }
 
     public Participant(
             Event event,
             User user,
-            String name
-    ) {
+            String name) {
         this.event = event;
         this.user = user;
         this.name = name;
+    }
+
+    public Participant(
+            Event event,
+            String name,
+            String accessTokenHash) {
+
+        this.event = event;
+        this.user = null;
+        this.name = name;
+        this.accessTokenHash = accessTokenHash;
     }
 
     @PrePersist
@@ -80,5 +93,9 @@ public class Participant {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getAccessTokenHash() {
+        return accessTokenHash;
     }
 }
