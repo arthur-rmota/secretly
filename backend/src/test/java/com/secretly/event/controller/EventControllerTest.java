@@ -46,6 +46,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.secretly.participant.dto.UpdateParticipantNameRequest;
 
 @WebMvcTest({
                 EventController.class,
@@ -1033,5 +1034,93 @@ class EventControllerTest {
                 mockMvc.perform(
                                 get("/api/events/{eventId}/participants", eventId))
                                 .andExpect(status().isNotFound());
+        }
+
+        private MockHttpServletRequestBuilder renameWithCsrf(
+                        UUID eventId,
+                        UUID participantId) throws Exception {
+
+                Cookie csrfCookie = mockMvc
+                                .perform(get("/api/auth/csrf"))
+                                .andReturn()
+                                .getResponse()
+                                .getCookie("XSRF-TOKEN");
+
+                assertNotNull(csrfCookie);
+
+                return patch(
+                                "/api/events/{eventId}/participants/{participantId}/name",
+                                eventId,
+                                participantId)
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", csrfCookie.getValue())
+                                .contentType(MediaType.APPLICATION_JSON);
+        }
+
+        @Test
+        void shouldRenameParticipant() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID participantId = UUID.randomUUID();
+
+                when(participantService.updateName(
+                                eq(EMAIL),
+                                eq(eventId),
+                                eq(participantId),
+                                any(UpdateParticipantNameRequest.class)))
+                                .thenReturn(new ParticipantSummaryResponse(
+                                                participantId, "Felipe", false));
+
+                mockMvc.perform(
+                                renameWithCsrf(eventId, participantId)
+                                                .content("""
+                                                                {"name":"Felipe"}
+                                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.id").value(participantId.toString()))
+                                .andExpect(jsonPath("$.name").value("Felipe"))
+                                .andExpect(jsonPath("$.host").value(false))
+                                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                                .andExpect(jsonPath("$.accessTokenHash").doesNotExist());
+        }
+
+        @Test
+        void shouldRejectBlankParticipantName() throws Exception {
+                mockMvc.perform(
+                                renameWithCsrf(UUID.randomUUID(), UUID.randomUUID())
+                                                .content("""
+                                                                {"name":"   "}
+                                                                """))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        void shouldRejectParticipantRenameWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                patch(
+                                                "/api/events/{eventId}/participants/{participantId}/name",
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID())
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"name":"Felipe"}
+                                                                """))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(participantService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousParticipantRename() throws Exception {
+                mockMvc.perform(
+                                renameWithCsrf(UUID.randomUUID(), UUID.randomUUID())
+                                                .content("""
+                                                                {"name":"Felipe"}
+                                                                """))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(participantService);
         }
 }

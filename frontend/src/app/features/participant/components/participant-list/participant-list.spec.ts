@@ -10,6 +10,7 @@ import { AuthService } from '../../../auth/services/auth.service';
 describe('ParticipantList', () => {
   const participantServiceMock = {
     listByEvent: vi.fn(),
+    updateName: vi.fn(),
   };
 
   const authServiceMock = {
@@ -18,7 +19,7 @@ describe('ParticipantList', () => {
 
   beforeEach(async () => {
     participantServiceMock.listByEvent.mockReset();
-
+    participantServiceMock.updateName.mockReset();
     authServiceMock.clearSession.mockReset();
 
     participantServiceMock.listByEvent.mockReturnValue(
@@ -135,5 +136,118 @@ describe('ParticipantList', () => {
     expect(authServiceMock.clearSession).toHaveBeenCalledOnce();
 
     expect(navigate).toHaveBeenCalledWith('/login', { replaceUrl: true });
+  });
+  it('should rename participant when the form is submitted', async () => {
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', 'OPEN');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+
+    const dialog = fixture.nativeElement.querySelector('.edit-dialog') as HTMLDialogElement;
+
+    Object.defineProperty(dialog, 'showModal', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    Object.defineProperty(dialog, 'close', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    participantServiceMock.updateName.mockReturnValue(
+      of({
+        id: 'participant-123',
+        name: 'Felipe',
+        host: true,
+      }),
+    );
+
+    fixture.nativeElement.querySelector('.edit-button').click();
+
+    expect(component.nameControl.value).toBe('Arthur');
+
+    component.nameControl.setValue('Felipe');
+
+    fixture.detectChanges();
+
+    const form = dialog.querySelector('form')!;
+
+    form.dispatchEvent(
+      new Event('submit', {
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantServiceMock.updateName).toHaveBeenCalledWith('event-123', 'participant-123', {
+      name: 'Felipe',
+    });
+
+    expect(dialog.close).toHaveBeenCalled();
+
+    expect(component.saving()).toBe(false);
+
+    expect(fixture.nativeElement.querySelector('.participant-information strong').textContent).toBe(
+      'Felipe',
+    );
+  });
+  it.each([
+    { status: 'OPEN', allowed: true },
+    { status: 'REGISTRATION_CLOSED', allowed: true },
+    { status: 'DRAWN', allowed: false },
+    { status: 'CLOSED', allowed: false },
+  ])('should respect editing permissions for $status', async ({ status, allowed }) => {
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', status);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canEdit()).toBe(allowed);
+
+    expect(Boolean(fixture.nativeElement.querySelector('.edit-button'))).toBe(allowed);
+  });
+  it('should reject a blank participant name', async () => {
+    const fixture = TestBed.createComponent(ParticipantList);
+
+    fixture.componentRef.setInput('eventId', 'event-123');
+    fixture.componentRef.setInput('eventStatus', 'OPEN');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+
+    component.selectedParticipant.set({
+      id: 'participant-123',
+      name: 'Arthur',
+      host: true,
+    });
+
+    component.nameControl.setValue('   ');
+
+    const dialog = {
+      close: vi.fn(),
+    } as unknown as HTMLDialogElement;
+
+    component.saveName(dialog);
+
+    expect(participantServiceMock.updateName).not.toHaveBeenCalled();
+
+    expect(component.editError()).toBe('Informe um nome válido.');
   });
 });

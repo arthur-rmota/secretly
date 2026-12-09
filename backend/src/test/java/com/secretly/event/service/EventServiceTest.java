@@ -28,7 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.secretly.participant.dto.UpdateParticipantNameRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -1231,6 +1231,151 @@ class EventServiceTest {
                                 () -> participantService.listByEvent(
                                                 host.getEmail(),
                                                 UUID.randomUUID()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRenameGuestWithoutChangingPrivateAccess() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Nome antigo"));
+
+                var updated = participantService.updateName(
+                                host.getEmail(),
+                                event.getId(),
+                                guest.participantId(),
+                                new UpdateParticipantNameRequest("  Felipe  "));
+
+                entityManager.flush();
+                entityManager.clear();
+
+                assertEquals(guest.participantId(), updated.id());
+                assertEquals("Felipe", updated.name());
+                assertFalse(updated.host());
+
+                var session = participantService.recoverAccess(
+                                guest.accessToken());
+
+                assertEquals(guest.participantId(), session.participantId());
+                assertEquals("Felipe", session.name());
+
+                var stored = participantRepository
+                                .findById(guest.participantId())
+                                .orElseThrow();
+
+                assertEquals(
+                                GuestAccessToken.hash(guest.accessToken()),
+                                stored.getAccessTokenHash());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN, true",
+                        "REGISTRATION_CLOSED, true",
+                        "DRAWN, false",
+                        "CLOSED, false"
+        })
+        void shouldRespectEventStatusWhenRenaming(
+                        EventStatus status,
+                        boolean allowed) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                entityManager.flush();
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var request = new UpdateParticipantNameRequest("Felipe");
+
+                if (allowed) {
+                        var updated = participantService.updateName(
+                                        host.getEmail(),
+                                        event.getId(),
+                                        guest.participantId(),
+                                        request);
+
+                        assertEquals("Felipe", updated.name());
+                } else {
+                        var exception = assertThrows(
+                                        ResponseStatusException.class,
+                                        () -> participantService.updateName(
+                                                        host.getEmail(),
+                                                        event.getId(),
+                                                        guest.participantId(),
+                                                        request));
+
+                        assertEquals(
+                                        HttpStatus.CONFLICT,
+                                        exception.getStatusCode());
+                }
+        }
+
+        @Test
+        void shouldRejectRenamingByAnotherHost() {
+                User owner = createHost("Proprietário");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.updateName(
+                                                otherHost.getEmail(),
+                                                event.getId(),
+                                                guest.participantId(),
+                                                new UpdateParticipantNameRequest("Felipe")));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectRenamingParticipantFromAnotherEvent() {
+                User host = createHost("Anfitrião");
+
+                Event firstEvent = createTestEvent(
+                                host, "Primeiro evento", null, null, null);
+
+                Event secondEvent = createTestEvent(
+                                host, "Segundo evento", null, null, null);
+
+                var guest = participantService.join(
+                                secondEvent.getInviteCode(),
+                                new JoinEventRequest("Arthur"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> participantService.updateName(
+                                                host.getEmail(),
+                                                firstEvent.getId(),
+                                                guest.participantId(),
+                                                new UpdateParticipantNameRequest("Felipe")));
 
                 assertEquals(
                                 HttpStatus.NOT_FOUND,
