@@ -384,3 +384,108 @@
     background: var(--color-surface);
   }
 }
+
+// Formulário de participação
+
+.join-form,
+.form-field,
+.private-access {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.join-form {
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.form-field,
+.private-access {
+  label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  input {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-background);
+    color: inherit;
+    font: inherit;
+    outline: none;
+    transition: var(--transition-fast);
+
+    &:focus {
+      border-color: var(--color-secondary);
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-danger, #b42318);
+    }
+  }
+}
+
+.field-error,
+.join-error {
+  color: var(--color-danger, #b42318);
+  font-size: var(--font-size-xs);
+}
+
+// Participação confirmada
+
+.join-success {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 8px 0 16px;
+  text-align: center;
+
+  h2 {
+    font-size: 1.5rem;
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.success-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-secondary-light);
+  color: var(--color-success);
+}
+
+.private-access {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+
+  input {
+    background: var(--color-surface);
+    font-size: var(--font-size-xs);
+  }
+
+  .primary-button {
+    background: var(--color-secondary);
+    color: #ffffff;
+
+    &:hover {
+      filter: brightness(0.95);
+    }
+  }
+
+  .access-warning {
+    font-size: var(--font-size-xs);
+  }
+}

@@ -126,7 +126,46 @@
             }
 
             <section class="participation-section">
-              @if (view.invite.acceptingParticipants) {
+              @if (joinResult(); as participant) {
+                <div class="join-success">
+                  <div class="success-icon" aria-hidden="true">
+                    <svg
+                      width="32"
+                      height="32"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m5 12 4 4L19 6" />
+                    </svg>
+                  </div>
+
+                  <h2>Você está dentro!</h2>
+
+                  <p role="status">{{ participant.name }}, sua participação foi confirmada.</p>
+                </div>
+
+                <div class="private-access">
+                  <label for="private-access">Seu link individual</label>
+
+                  <input id="private-access" type="text" [value]="accessUrl()" readonly />
+
+                  <button type="button" class="primary-button" (click)="copyAccess()">
+                    Copiar meu acesso
+                  </button>
+
+                  @if (copyFeedback()) {
+                    <p role="status">{{ copyFeedback() }}</p>
+                  }
+
+                  <p class="access-warning">
+                    Guarde este link em um local seguro. Não compartilhe com outros participantes.
+                  </p>
+                </div>
+              } @else if (view.invite.acceptingParticipants) {
                 <span class="participation-status">
                   <span class="status-dot"></span>
                   Inscrições abertas
@@ -137,7 +176,45 @@
                 <p>Você não precisa criar uma conta para participar.</p>
 
                 <!-- O ingresso será implementado no RF12 -->
-                <button type="button" class="primary-button" disabled>Participar do evento</button>
+                <form class="join-form" (submit)="$event.preventDefault(); joinEvent()">
+                  <div class="form-field">
+                    <label for="participant-name">Seu nome</label>
+
+                    <input
+                      id="participant-name"
+                      type="text"
+                      placeholder="Como podemos chamar você?"
+                      autocomplete="name"
+                      maxlength="120"
+                      [formControl]="nameControl"
+                      [readOnly]="joining()"
+                      [attr.aria-invalid]="
+                        nameControl.touched && (nameControl.invalid || !nameControl.value.trim())
+                      "
+                      [attr.aria-describedby]="
+                        nameControl.touched && (nameControl.invalid || !nameControl.value.trim())
+                          ? 'name-error'
+                          : null
+                      "
+                    />
+
+                    @if (
+                      nameControl.touched && (nameControl.invalid || !nameControl.value.trim())
+                    ) {
+                      <small id="name-error" class="field-error"> Informe um nome válido. </small>
+                    }
+                  </div>
+
+                  @if (joinError()) {
+                    <p class="join-error" role="alert">
+                      {{ joinError() }}
+                    </p>
+                  }
+
+                  <button type="submit" class="primary-button" [disabled]="joining()">
+                    {{ joining() ? 'Confirmando participação...' : 'Participar do evento' }}
+                  </button>
+                </form>
               } @else {
                 <div class="unavailable-notice">
                   <svg

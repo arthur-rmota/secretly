@@ -1,10 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
+import { ParticipantService } from '../../../participants/services/participant.service';
 import { PublicInvite } from './public-invite';
 import { EventService } from '../../services/event.service';
 import { PublicInviteResponse } from '../../models/event.model';
@@ -46,6 +45,12 @@ describe('PublicInvite', () => {
           provide: EventService,
           useValue: eventServiceMock,
         },
+        {
+          provide: ParticipantService,
+          useValue: {
+            join: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -61,14 +66,11 @@ describe('PublicInvite', () => {
   it('should display a valid invite', () => {
     const fixture = createComponent();
 
-    expect(eventServiceMock.getPublicInvite)
-      .toHaveBeenCalledWith('invite-123');
+    expect(eventServiceMock.getPublicInvite).toHaveBeenCalledWith('invite-123');
 
-    expect(fixture.nativeElement.textContent)
-      .toContain(invite.name);
+    expect(fixture.nativeElement.textContent).toContain(invite.name);
 
-    expect(fixture.nativeElement.textContent)
-      .toContain('Inscrições abertas');
+    expect(fixture.nativeElement.textContent).toContain('Inscrições abertas');
   });
 
   it('should display closed registration notice', () => {
@@ -81,18 +83,14 @@ describe('PublicInvite', () => {
 
     const fixture = createComponent();
 
-    expect(fixture.nativeElement.textContent)
-      .toContain('Inscrições encerradas');
+    expect(fixture.nativeElement.textContent).toContain('Inscrições encerradas');
 
-    expect(fixture.nativeElement.textContent)
-      .not.toContain('Participar do evento');
+    expect(fixture.nativeElement.textContent).not.toContain('Participar do evento');
   });
 
   it('should display not found for invalid invite', () => {
     eventServiceMock.getPublicInvite.mockReturnValue(
-      throwError(
-        () => new HttpErrorResponse({ status: 404 }),
-      ),
+      throwError(() => new HttpErrorResponse({ status: 404 })),
     );
 
     const fixture = createComponent();
@@ -101,7 +99,6 @@ describe('PublicInvite', () => {
       status: 'not-found',
     });
 
-    expect(fixture.nativeElement.textContent)
-      .toContain('Convite não encontrado');
+    expect(fixture.nativeElement.textContent).toContain('Convite não encontrado');
   });
 });
