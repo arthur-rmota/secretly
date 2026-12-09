@@ -28,6 +28,7 @@ describe('EventDetails', () => {
   const eventServiceMock = {
     getDetails: vi.fn(),
     close: vi.fn(),
+    getInvite: vi.fn(),
   };
 
   const authServiceMock = {
@@ -63,6 +64,14 @@ describe('EventDetails', () => {
         },
       ],
     }).compileComponents();
+    eventServiceMock.getInvite.mockReset();
+
+    eventServiceMock.getInvite.mockReturnValue(
+      of({
+        inviteCode: 'invite-123',
+        acceptingParticipants: true,
+      }),
+    );
   });
 
   function createComponent() {

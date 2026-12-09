@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-
+import { EventInviteResponse, PublicInviteResponse } from '../models/event.model';
 import { firstValueFrom } from 'rxjs';
 
 import { CreateEventRequest, CreateEventResponse, EventSummary } from '../models/event.model';
@@ -315,5 +315,43 @@ describe('EventService', () => {
     closeRequest.flush(event);
 
     expect(await result).toEqual(event);
+  });
+  it('should retrieve the host invite', async () => {
+    const invite: EventInviteResponse = {
+      inviteCode: 'invite-123',
+      acceptingParticipants: true,
+    };
+
+    const result = firstValueFrom(service.getInvite('event-123'));
+
+    const req = httpTesting.expectOne('/api/events/event-123/invite');
+
+    expect(req.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/auth/csrf');
+
+    req.flush(invite);
+
+    expect(await result).toEqual(invite);
+  });
+
+  it('should retrieve the public invite', async () => {
+    const invite: PublicInviteResponse = {
+      ...request,
+      coverUrl: null,
+      acceptingParticipants: true,
+    };
+
+    const result = firstValueFrom(service.getPublicInvite('invite-123'));
+
+    const req = httpTesting.expectOne('/api/invites/invite-123');
+
+    expect(req.request.method).toBe('GET');
+
+    httpTesting.expectNone('/api/auth/csrf');
+
+    req.flush(invite);
+
+    expect(await result).toEqual(invite);
   });
 });

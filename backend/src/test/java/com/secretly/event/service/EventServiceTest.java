@@ -712,4 +712,113 @@ class EventServiceTest {
 
                 assertEquals(EventStatus.CLOSED, response.status());
         }
+
+        @Test
+        void shouldGenerateUniqueInviteCodes() {
+                User host = createHost("Anfitrião");
+
+                Event first = createTestEvent(
+                                host, "Evento 1", null, null, null);
+
+                Event second = createTestEvent(
+                                host, "Evento 2", null, null, null);
+
+                entityManager.clear();
+
+                var firstInvite = eventService.getInvite(
+                                host.getEmail(), first.getId());
+
+                var secondInvite = eventService.getInvite(
+                                host.getEmail(), second.getId());
+
+                assertNotNull(firstInvite.inviteCode());
+                assertNotNull(secondInvite.inviteCode());
+
+                assertNotEquals(
+                                firstInvite.inviteCode(),
+                                secondInvite.inviteCode());
+
+                assertTrue(firstInvite.acceptingParticipants());
+        }
+
+        @Test
+        void shouldRejectInviteAccessFromAnotherHost() {
+                User owner = createHost("Organizador");
+                User other = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Evento privado", null, null, null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.getInvite(
+                                                other.getEmail(), event.getId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN, true",
+                        "REGISTRATION_CLOSED, false",
+                        "DRAWN, false",
+                        "CLOSED, false"
+        })
+        void shouldValidateInviteAvailability(
+                        EventStatus status,
+                        boolean acceptingParticipants) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var response = eventService.getPublicInvite(
+                                event.getInviteCode());
+
+                assertEquals("Amigo secreto", response.name());
+
+                assertEquals(
+                                acceptingParticipants,
+                                response.acceptingParticipants());
+
+                assertNull(response.coverUrl());
+        }
+
+        @Test
+        void shouldRejectUnknownInvite() {
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.getPublicInvite(
+                                                UUID.randomUUID()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldReturnPublicCoverUrl() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Evento com capa", "test-cover.png",
+                                null, null);
+
+                var response = eventService.getPublicInvite(
+                                event.getInviteCode());
+
+                assertEquals(
+                                "/api/invites/" + event.getInviteCode() + "/cover",
+                                response.coverUrl());
+        }
 }

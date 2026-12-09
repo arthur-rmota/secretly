@@ -1,5 +1,7 @@
 package com.secretly.event.controller;
 
+import com.secretly.event.dto.EventInviteResponse;
+import com.secretly.event.dto.PublicInviteResponse;
 import com.secretly.event.enums.CoverAction;
 import com.secretly.auth.controller.AuthController;
 import com.secretly.auth.service.AuthService;
@@ -43,7 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({
                 EventController.class,
-                AuthController.class
+                AuthController.class,
+                PublicInviteController.class
 })
 @Import(SecurityConfig.class)
 @WithMockUser(username = "testes@secretly.com", roles = "HOST")
@@ -613,5 +616,81 @@ class EventControllerTest {
                                 .andExpect(status().isForbidden());
 
                 verifyNoInteractions(eventService);
+        }
+
+        @Test
+        void shouldReturnHostInvite() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID inviteCode = UUID.randomUUID();
+
+                when(eventService.getInvite(EMAIL, eventId))
+                                .thenReturn(new EventInviteResponse(
+                                                inviteCode, true));
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/invite", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.inviteCode")
+                                                .value(inviteCode.toString()))
+                                .andExpect(jsonPath("$.acceptingParticipants")
+                                                .value(true));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousHostInviteAccess() throws Exception {
+                mockMvc.perform(
+                                get("/api/events/{eventId}/invite",
+                                                UUID.randomUUID()))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(eventService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldAllowPublicInviteAccess() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+
+                when(eventService.getPublicInvite(inviteCode))
+                                .thenReturn(new PublicInviteResponse(
+                                                "Amigo secreto",
+                                                "Confraternização",
+                                                null,
+                                                null,
+                                                BudgetMode.NONE,
+                                                null,
+                                                null,
+                                                true));
+
+                mockMvc.perform(
+                                get("/api/invites/{inviteCode}", inviteCode))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name")
+                                                .value("Amigo secreto"))
+                                .andExpect(jsonPath("$.acceptingParticipants")
+                                                .value(true))
+                                .andExpect(jsonPath("$.id").doesNotExist())
+                                .andExpect(jsonPath("$.host").doesNotExist())
+                                .andExpect(jsonPath("$.participants").doesNotExist())
+                                .andExpect(jsonPath("$.results").doesNotExist());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldAllowPublicInviteCoverAccess() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+
+                byte[] image = { 1, 2, 3 };
+
+                when(eventService.getPublicInviteCover(inviteCode))
+                                .thenReturn(new ImageStorageService.StoredImage(
+                                                image, "image/png"));
+
+                mockMvc.perform(
+                                get("/api/invites/{inviteCode}/cover", inviteCode))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                                .andExpect(content().bytes(image));
         }
 }
