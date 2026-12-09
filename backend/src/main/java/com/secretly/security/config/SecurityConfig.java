@@ -42,7 +42,8 @@ public class SecurityConfig {
                                 .authorizeHttpRequests(auth -> auth
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/health",
-                                                                "/api/auth/csrf")
+                                                                "/api/auth/csrf",
+                                                                "/api/invites/*")
                                                 .permitAll()
 
                                                 .requestMatchers(HttpMethod.POST,

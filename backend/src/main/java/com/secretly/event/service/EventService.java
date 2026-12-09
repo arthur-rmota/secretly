@@ -1,5 +1,6 @@
 package com.secretly.event.service;
 
+import com.secretly.event.dto.PublicInviteResponse;
 import com.secretly.event.dto.EventInviteResponse;
 import com.secretly.event.dto.CreateEventRequest;
 import com.secretly.event.dto.CreateEventResponse;
@@ -415,6 +416,25 @@ public class EventService {
 
                 return new EventInviteResponse(
                                 event.getInviteCode(),
+                                event.getStatus() == EventStatus.OPEN);
+        }
+
+        @Transactional(readOnly = true)
+        public PublicInviteResponse getPublicInvite(UUID inviteCode) {
+
+                Event event = eventRepository
+                                .findByInviteCode(inviteCode)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Convite não encontrado."));
+
+                return new PublicInviteResponse(
+                                event.getName(),
+                                event.getDescription(),
+                                event.getExchangeDate(),
+                                resolveBudgetMode(event),
+                                event.getBudgetMin(),
+                                event.getBudgetMax(),
                                 event.getStatus() == EventStatus.OPEN);
         }
 }
