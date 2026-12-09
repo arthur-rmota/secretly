@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { GuestSessionResponse } from '../models/participant.model';
 import { Observable, switchMap } from 'rxjs';
-
+import { ParticipantSummary } from '../models/participant.model';
 import { JoinEventRequest, JoinEventResponse } from '../models/participant.model';
 
 @Injectable({
@@ -34,5 +34,10 @@ export class ParticipantService {
           this.http.post<GuestSessionResponse>('/api/guest/recover', { accessToken }),
         ),
       );
+  }
+  listByEvent(eventId: string): Observable<ParticipantSummary[]> {
+    return this.http.get<ParticipantSummary[]>(
+      `/api/events/${encodeURIComponent(eventId)}/participants`,
+    );
   }
 }

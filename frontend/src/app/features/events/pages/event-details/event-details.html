@@ -37,6 +37,8 @@
             <app-event-invite [eventId]="view.event.id" />
           }
           
+          <app-participant-list [eventId]="view.event.id" />
+
           <!-- Evento encerrado -->
           @if (view.event.status === 'CLOSED') {
             <footer class="closed-notice" role="status">

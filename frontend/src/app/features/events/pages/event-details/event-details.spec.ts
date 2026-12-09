@@ -1,11 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-
+import { ParticipantService } from '../../../participant/services/participant.service';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
 import { EventDetails } from './event-details';
 import { EventService } from '../../services/event.service';
 import { EventSummary } from '../../models/event.model';
@@ -35,6 +33,10 @@ describe('EventDetails', () => {
     clearSession: vi.fn(),
   };
 
+  const participantServiceMock = {
+    listByEvent: vi.fn(),
+  };
+
   const params$ = new BehaviorSubject(convertToParamMap({ id: event.id }));
 
   beforeEach(async () => {
@@ -45,6 +47,18 @@ describe('EventDetails', () => {
     params$.next(convertToParamMap({ id: event.id }));
 
     eventServiceMock.getDetails.mockReturnValue(of(event));
+
+    participantServiceMock.listByEvent.mockReset();
+
+    participantServiceMock.listByEvent.mockReturnValue(
+      of([
+        {
+          id: 'participant-123',
+          name: 'Arthur',
+          host: true,
+        },
+      ]),
+    );
 
     await TestBed.configureTestingModule({
       imports: [EventDetails],
@@ -61,6 +75,10 @@ describe('EventDetails', () => {
         {
           provide: AuthService,
           useValue: authServiceMock,
+        },
+        {
+          provide: ParticipantService,
+          useValue: participantServiceMock,
         },
       ],
     }).compileComponents();

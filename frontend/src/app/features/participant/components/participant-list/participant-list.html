@@ -1,0 +1,133 @@
+<section class="participants-section">
+  <header class="participants-header">
+    <div class="participants-icon">
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    </div>
+
+    <div class="header-text">
+      <h2>Participantes</h2>
+
+      <p>Quem já faz parte da surpresa.</p>
+    </div>
+  </header>
+
+  @if (state(); as view) {
+    @if (view.status === 'loading') {
+      <div class="participants-feedback" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+
+        <p>Carregando participantes...</p>
+      </div>
+    } @else if (view.status === 'ready') {
+      <div class="participants-summary">
+        <span class="participants-count">
+          {{ view.participants.length }}
+          {{ view.participants.length === 1 ? 'participante' : 'participantes' }}
+        </span>
+
+        <button
+          type="button"
+          class="refresh-button"
+          (click)="retry()"
+          aria-label="Atualizar participantes"
+          title="Atualizar participantes"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 7v5h-5M4 17v-5h5" />
+            <path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2" />
+          </svg>
+          <span>Atualizar lista</span>
+        </button>
+      </div>
+
+      <ul class="participants-list">
+        @for (participant of view.participants; track participant.id) {
+          <li class="participant-item">
+            <div
+              class="participant-avatar"
+              [class.host-avatar]="participant.host"
+              aria-hidden="true"
+            >
+              {{ participant.name.charAt(0).toUpperCase() }}
+            </div>
+
+            <div class="participant-information">
+              <strong>{{ participant.name }}</strong>
+
+              <span>
+                {{ participant.host ? 'Anfitrião · Você' : 'Participante' }}
+              </span>
+            </div>
+
+            @if (participant.host) {
+              <svg
+                class="host-icon"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m2 8 5 4 5-8 5 8 5-4-3 12H5Z" />
+              </svg>
+            } @else {
+              <svg
+                class="confirmed-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="m8 12 3 3 5-6" />
+              </svg>
+            }
+          </li>
+        } @empty {
+          <li class="empty-message">Nenhum participante encontrado.</li>
+        }
+      </ul>
+    } @else if (view.status === 'error') {
+      <div class="participants-error">
+        <p role="alert">Não foi possível carregar os participantes.</p>
+
+        <button type="button" class="secondary-button" (click)="retry()">Tentar novamente</button>
+      </div>
+    } @else {
+      <p role="status">Sessão expirada.</p>
+    }
+  }
+</section>

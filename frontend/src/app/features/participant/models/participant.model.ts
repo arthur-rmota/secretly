@@ -17,3 +17,8 @@ export interface GuestSessionResponse {
   eventName: string;
   eventStatus: EventStatus;
 }
+export interface ParticipantSummary {
+  id: string;
+  name: string;
+  host: boolean;
+}
