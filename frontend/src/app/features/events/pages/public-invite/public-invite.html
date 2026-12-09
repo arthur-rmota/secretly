@@ -164,6 +164,9 @@
                   <p class="access-warning">
                     Guarde este link em um local seguro. Não compartilhe com outros participantes.
                   </p>
+                  <a class="primary-button" [routerLink]="['/participacao', inviteCode()]">
+                    Acessar meu evento
+                  </a>
                 </div>
               } @else if (view.guest; as guest) {
                 <div class="returning-guest">
@@ -193,7 +196,9 @@
                     Participação confirmada
                   </span>
 
-                  <button type="button" class="primary-button" disabled>Acessar meu evento</button>
+                  <a class="primary-button" [routerLink]="['/participacao', guest.inviteCode]">
+                    Acessar meu evento
+                  </a>
                 </div>
               } @else if (view.invite.acceptingParticipants) {
                 <span class="participation-status">

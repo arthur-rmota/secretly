@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ParticipantService } from '../../../participant/services/participant.service';
@@ -31,10 +31,18 @@ describe('PublicInvite', () => {
   beforeEach(async () => {
     eventServiceMock.getPublicInvite.mockReset();
     eventServiceMock.getPublicInvite.mockReturnValue(of(invite));
+
     participantServiceMock.join.mockReset();
+
+    participantServiceMock.getGuestSession.mockReset();
+    participantServiceMock.getGuestSession.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
+
     await TestBed.configureTestingModule({
       imports: [PublicInvite],
       providers: [
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -55,11 +63,6 @@ describe('PublicInvite', () => {
         },
       ],
     }).compileComponents();
-    participantServiceMock.getGuestSession.mockReset();
-
-    participantServiceMock.getGuestSession.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 401 })),
-    );
   });
 
   function createComponent() {

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -36,7 +36,7 @@ type InviteState =
 
 @Component({
   selector: 'app-public-invite',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './public-invite.html',
   styleUrl: './public-invite.scss',
 })
@@ -129,7 +129,7 @@ export class PublicInvite implements OnInit {
 
   private readonly participantService = inject(ParticipantService);
 
-  private readonly inviteCode = signal<string | null>(null);
+  readonly inviteCode = signal<string | null>(null);
   private joinGeneration = 0;
 
   readonly nameControl = new FormControl('', {

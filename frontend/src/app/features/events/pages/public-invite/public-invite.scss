@@ -262,6 +262,7 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: var(--transition-fast);
+  text-decoration: none;
 
   &:hover:not(:disabled) {
     background: var(--color-primary-hover);

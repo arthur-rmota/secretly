@@ -1,0 +1,70 @@
+.guest-avatar {
+  border-radius: 50%;
+  font-size: 2rem;
+  font-weight: var(--font-weight-extrabold);
+  color: #ffffff;
+}
+
+.invite-hero {
+  .guest-greeting {
+    color: #ffffff;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+  }
+}
+
+.participant-features {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+
+  h2 {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 0;
+
+  & + & {
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.feature-text {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+
+  strong {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+}
+
+.feature-lock {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-secondary);
+  opacity: 0.6;
+}
+
+.primary-button {
+  text-decoration: none;
+}

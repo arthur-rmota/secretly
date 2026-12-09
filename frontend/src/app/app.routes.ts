@@ -66,4 +66,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/events/pages/public-invite/public-invite').then((m) => m.PublicInvite),
   },
+  {
+    path: 'participacao/:inviteCode',
+    title: 'Meu amigo secreto | Secretly',
+    loadComponent: () =>
+      import('./features/participant/pages/guest-dashboard/guest-dashboard').then(
+        (m) => m.GuestDashboard,
+      ),
+  },
 ];
