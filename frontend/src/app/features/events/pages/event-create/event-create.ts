@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
-
+import { EventPreview } from '../../components/event-preview/event-preview';
 import { EventService } from '../../services/event.service';
 
 import { CreateEventRequest, CreateEventResponse } from '../../models/event.model';
@@ -19,7 +19,7 @@ import { BudgetMode } from '../../models/event.model';
 
 @Component({
   selector: 'app-event-create',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, EventPreview],
   templateUrl: './event-create.html',
   styleUrl: './event-create.scss',
 })

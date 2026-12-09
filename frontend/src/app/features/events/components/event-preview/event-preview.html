@@ -1,0 +1,75 @@
+<button
+  type="button"
+  class="preview-toggle"
+  [attr.aria-expanded]="expanded()"
+  aria-controls="event-preview"
+  (click)="togglePreview.emit()"
+>
+  <span>
+    {{ expanded() ? 'Ocultar prévia' : 'Visualizar evento' }}
+  </span>
+
+  <span aria-hidden="true">
+    {{ expanded() ? '⌃' : '⌄' }}
+  </span>
+</button>
+
+<div id="event-preview" class="preview-sticky" [class.is-open]="expanded()">
+  <div class="preview-header">
+    <h2>Prévia do evento</h2>
+    <p>Acompanhe suas alterações em tempo real.</p>
+  </div>
+
+  <article class="event-preview-card">
+    <div class="preview-cover">
+      @if (cover(); as preview) {
+        <img [src]="preview" alt="Capa do evento" />
+      } @else {
+        <div class="preview-cover-placeholder">
+          <span aria-hidden="true">🎁</span>
+        </div>
+      }
+
+      <div class="preview-overlay">
+        <span class="preview-tag">Amigo secreto</span>
+      </div>
+    </div>
+
+    <div class="preview-content">
+      <h3>{{ name() }}</h3>
+
+      <p>{{ description() }}</p>
+
+      <div class="preview-info-list">
+        <div class="preview-info-item">
+          <span aria-hidden="true">📅</span>
+
+          <div>
+            <strong>Data da troca</strong>
+            <small>{{ exchangeDate() }}</small>
+          </div>
+        </div>
+
+        <div class="preview-info-item">
+          <span aria-hidden="true">🎁</span>
+
+          <div>
+            <strong>Orçamento</strong>
+            <small>{{ budget() }}</small>
+          </div>
+        </div>
+
+        @if (!editing()) {
+          <div class="preview-info-item">
+            <span aria-hidden="true">👥</span>
+
+            <div>
+              <strong>Participantes</strong>
+              <small>Você será o primeiro participante.</small>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </article>
+</div>

@@ -294,83 +294,15 @@
 
       <!-- Prévia do evento -->
       <aside class="preview-column">
-        <!-- Botão visível no mobile -->
-        <button
-          type="button"
-          class="preview-toggle"
-          [attr.aria-expanded]="mobilePreviewOpen()"
-          aria-controls="event-preview"
-          (click)="toggleMobilePreview()"
-        >
-          <span>
-            {{ mobilePreviewOpen() ? 'Ocultar prévia' : 'Visualizar evento' }}
-          </span>
-
-          <span aria-hidden="true">
-            {{ mobilePreviewOpen() ? '⌃' : '⌄' }}
-          </span>
-        </button>
-
-        <!-- Conteúdo da prévia -->
-        <div id="event-preview" class="preview-sticky" [class.is-open]="mobilePreviewOpen()">
-          <div class="preview-header">
-            <h2>Prévia do evento</h2>
-            <p>Acompanhe suas alterações em tempo real.</p>
-          </div>
-
-          <article class="event-preview-card">
-            <!-- Capa -->
-            <div class="preview-cover">
-              @if (coverPreview(); as preview) {
-                <img [src]="preview" alt="Capa do evento" />
-              } @else {
-                <div class="preview-cover-placeholder">
-                  <span aria-hidden="true">🎁</span>
-                </div>
-              }
-
-              <div class="preview-overlay">
-                <span class="preview-tag"> Amigo secreto </span>
-              </div>
-            </div>
-
-            <!-- Informações da prévia -->
-            <div class="preview-content">
-              <h3>{{ previewName }}</h3>
-
-              <p>{{ previewDescription }}</p>
-
-              <div class="preview-info-list">
-                <div class="preview-info-item">
-                  <span aria-hidden="true">📅</span>
-
-                  <div>
-                    <strong>Data da troca</strong>
-                    <small>{{ previewExchangeDate }}</small>
-                  </div>
-                </div>
-
-                <div class="preview-info-item">
-                  <span aria-hidden="true">🎁</span>
-
-                  <div>
-                    <strong>Orçamento</strong>
-                    <small>{{ previewBudget }}</small>
-                  </div>
-                </div>
-
-                <div class="preview-info-item">
-                  <span aria-hidden="true">👥</span>
-
-                  <div>
-                    <strong>Participantes</strong>
-                    <small>Você será o primeiro participante.</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </article>
-        </div>
+        <app-event-preview
+          [name]="previewName"
+          [description]="previewDescription"
+          [exchangeDate]="previewExchangeDate"
+          [budget]="previewBudget"
+          [cover]="coverPreview()"
+          [expanded]="mobilePreviewOpen()"
+          (togglePreview)="toggleMobilePreview()"
+        />
       </aside>
     </div>
   }
