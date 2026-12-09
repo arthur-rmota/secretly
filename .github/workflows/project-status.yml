@@ -16,7 +16,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-      PROJECT_OWNER: arthur-rmota
+      PROJECT_OWNER: "@me"
       PROJECT_NUMBER: "3"
       ISSUE_URL: ${{ github.event.issue.html_url }}
       LABEL_NAME: ${{ github.event.label.name }}
