@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
 import { CreateEventRequest, CreateEventResponse, EventSummary } from '../models/event.model';
 import { CoverAction } from '../models/event.model';
+import { EventInviteResponse } from '../models/event.model';
 
 @Injectable({
   providedIn: 'root',
@@ -83,5 +84,10 @@ export class EventService {
           ),
         ),
       );
+  }
+  getInvite(eventId: string): Observable<EventInviteResponse> {
+    return this.http.get<EventInviteResponse>(
+      `${this.baseUrl}/${encodeURIComponent(eventId)}/invite`,
+    );
   }
 }

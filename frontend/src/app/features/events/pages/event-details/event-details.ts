@@ -18,6 +18,7 @@ import { EventService } from '../../services/event.service';
 import { EventSummary } from '../../models/event.model';
 import { AuthService } from '../../../auth/services/auth.service';
 import { EventDetailsContent } from '../../components/event-details-content/event-details-content';
+import { EventInvite } from '../../components/event-invite/event-invite';
 
 type DetailsState =
   | { status: 'loading' }
@@ -28,7 +29,7 @@ type DetailsState =
 
 @Component({
   selector: 'app-event-details',
-  imports: [RouterLink, EventDetailsContent],
+  imports: [RouterLink, EventDetailsContent, EventInvite],
   templateUrl: './event-details.html',
   styleUrl: './event-details.scss',
 })

@@ -33,6 +33,10 @@
         <article class="event-panel">
           <app-event-details-content [event]="view.event" />
 
+          @if (view.event.status === 'OPEN') {
+            <app-event-invite [eventId]="view.event.id" />
+          }
+          
           <!-- Evento encerrado -->
           @if (view.event.status === 'CLOSED') {
             <footer class="closed-notice" role="status">
