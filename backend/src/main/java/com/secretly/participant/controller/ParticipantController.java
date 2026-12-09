@@ -16,7 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+import com.secretly.participant.dto.UpdateParticipantNameRequest;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -107,5 +107,21 @@ public class ParticipantController {
                                 .body(participantService.listByEvent(
                                                 principal.getName(),
                                                 eventId));
+        }
+
+        @PatchMapping("/events/{eventId}/participants/{participantId}/name")
+        public ResponseEntity<ParticipantSummaryResponse> updateName(
+                        Principal principal,
+                        @PathVariable UUID eventId,
+                        @PathVariable UUID participantId,
+                        @Valid @RequestBody UpdateParticipantNameRequest request) {
+
+                return ResponseEntity.ok()
+                                .cacheControl(CacheControl.noStore())
+                                .body(participantService.updateName(
+                                                principal.getName(),
+                                                eventId,
+                                                participantId,
+                                                request));
         }
 }
