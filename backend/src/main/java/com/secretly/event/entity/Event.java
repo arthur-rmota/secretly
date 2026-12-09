@@ -18,7 +18,11 @@ public class Event {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "invite_code", nullable = false, unique = true, updatable = false)
+    private UUID inviteCode = UUID.randomUUID();
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+
     @JoinColumn(name = "host_id", nullable = false)
     private User host;
 
@@ -125,6 +129,10 @@ public class Event {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public UUID getInviteCode() {
+        return inviteCode;
     }
 
     public void updateInformation(

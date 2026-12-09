@@ -22,4 +22,6 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
         Optional<Event> findForUpdateByIdAndHost_Email(
                         UUID id,
                         String email);
+
+        Optional<Event> findByInviteCode(UUID inviteCode);
 }
