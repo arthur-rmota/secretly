@@ -412,4 +412,71 @@ class EventServiceTest {
                 assertEquals(1, events.size());
                 assertNull(events.getFirst().coverUrl());
         }
+
+        @Test
+        void shouldReturnOwnedEventDetails() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host,
+                                "Amigo Secreto",
+                                "events/covers/test.png",
+                                new BigDecimal("50.00"),
+                                new BigDecimal("100.00"));
+
+                entityManager.clear();
+
+                var response = eventService.getDetails(
+                                host.getEmail(),
+                                event.getId());
+
+                assertEquals(event.getId(), response.id());
+                assertEquals("Amigo Secreto", response.name());
+                assertEquals(EventStatus.OPEN, response.status());
+                assertEquals(BudgetMode.RANGE, response.budgetMode());
+
+                assertEquals(
+                                "/api/events/" + event.getId() + "/cover",
+                                response.coverUrl());
+        }
+
+        @Test
+        void shouldRejectAccessToAnotherHostEvent() {
+                User owner = createHost("Organizador");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner,
+                                "Evento privado",
+                                null,
+                                null,
+                                null);
+
+                entityManager.clear();
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.getDetails(
+                                                otherHost.getEmail(),
+                                                event.getId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectNonexistentEvent() {
+                User host = createHost("Anfitrião");
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> eventService.getDetails(
+                                                host.getEmail(),
+                                                UUID.randomUUID()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
 }

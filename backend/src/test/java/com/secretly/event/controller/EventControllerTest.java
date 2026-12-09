@@ -393,4 +393,57 @@ class EventControllerTest {
                 verify(eventService, never())
                                 .listMyEvents("outro@example.com");
         }
+
+        @Test
+        void shouldReturnEventDetails() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                var event = new EventSummaryResponse(
+                                eventId,
+                                "Amigo Secreto",
+                                "Confraternização",
+                                null,
+                                null,
+                                BudgetMode.NONE,
+                                null,
+                                null,
+                                EventStatus.OPEN,
+                                Instant.now());
+
+                when(eventService.getDetails(EMAIL, eventId))
+                                .thenReturn(event);
+
+                mockMvc.perform(get("/api/events/{eventId}", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.id").value(eventId.toString()))
+                                .andExpect(jsonPath("$.name").value("Amigo Secreto"))
+                                .andExpect(jsonPath("$.description").value("Confraternização"))
+                                .andExpect(jsonPath("$.coverImageKey").doesNotExist())
+                                .andExpect(jsonPath("$.host").doesNotExist());
+
+                verify(eventService).getDetails(EMAIL, eventId);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectUnauthenticatedEventDetails() throws Exception {
+                mockMvc.perform(
+                                get("/api/events/{eventId}", UUID.randomUUID()))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(eventService);
+        }
+
+        @Test
+        void shouldReturnNotFoundForInaccessibleEvent() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                when(eventService.getDetails(EMAIL, eventId))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                mockMvc.perform(get("/api/events/{eventId}", eventId))
+                                .andExpect(status().isNotFound());
+        }
 }
