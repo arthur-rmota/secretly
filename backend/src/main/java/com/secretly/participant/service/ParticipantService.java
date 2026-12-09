@@ -215,4 +215,39 @@ public class ParticipantService {
                                 participant.getName(),
                                 participant.getUser() != null);
         }
+
+        @Transactional
+        public void remove(
+                        String hostEmail,
+                        UUID eventId,
+                        UUID participantId) {
+
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getStatus() != EventStatus.OPEN &&
+                                event.getStatus() != EventStatus.REGISTRATION_CLOSED) {
+
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Não é possível remover participantes após o sorteio.");
+                }
+
+                Participant participant = participantRepository
+                                .findByIdAndEvent_Id(participantId, eventId)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Participante não encontrado."));
+
+                if (participant.getUser() != null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "O anfitrião não pode ser removido do evento.");
+                }
+
+                participantRepository.delete(participant);
+        }
 }
