@@ -331,4 +331,52 @@ public class WishService {
 
                 imageStorageService.deleteAfterCommit(previousKey);
         }
+
+        @Transactional
+        public void deleteForHost(
+                        String hostEmail,
+                        UUID eventId,
+                        UUID wishId) {
+
+                Participant participant = participantService
+                                .requireHostForUpdate(hostEmail, eventId);
+
+                delete(participant, wishId);
+        }
+
+        @Transactional
+        public void deleteForGuest(
+                        UUID inviteCode,
+                        String accessToken,
+                        UUID wishId) {
+
+                Participant participant = participantService
+                                .requireGuestForUpdate(
+                                                inviteCode,
+                                                accessToken);
+
+                delete(participant, wishId);
+        }
+
+        private void delete(
+                        Participant participant,
+                        UUID wishId) {
+
+                Wish wish = wishRepository
+                                .findByIdAndParticipant_Id(
+                                                wishId,
+                                                participant.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Desejo não encontrado."));
+
+                requireEditableEvent(participant);
+
+                String imageKey = wish.getImageKey();
+
+                wishRepository.delete(wish);
+                wishRepository.flush();
+
+                imageStorageService.deleteAfterCommit(imageKey);
+        }
 }

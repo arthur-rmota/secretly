@@ -27,6 +27,38 @@ public class WishController {
                 this.wishService = wishService;
         }
 
+        @DeleteMapping("/events/{eventId}/wishes/{wishId}")
+        public ResponseEntity<Void> deleteForHost(
+                        Principal principal,
+                        @PathVariable UUID eventId,
+                        @PathVariable UUID wishId) {
+
+                wishService.deleteForHost(
+                                principal.getName(),
+                                eventId,
+                                wishId);
+
+                return ResponseEntity.noContent()
+                                .cacheControl(CacheControl.noStore())
+                                .build();
+        }
+
+        @DeleteMapping("/guest/{inviteCode}/wishes/{wishId}")
+        public ResponseEntity<Void> deleteForGuest(
+                        @PathVariable UUID inviteCode,
+                        @PathVariable UUID wishId,
+                        @CookieValue(name = GUEST_COOKIE, required = false) String accessToken) {
+
+                wishService.deleteForGuest(
+                                inviteCode,
+                                accessToken,
+                                wishId);
+
+                return ResponseEntity.noContent()
+                                .cacheControl(CacheControl.noStore())
+                                .build();
+        }
+
         @PutMapping(value = "/events/{eventId}/wishes/{wishId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
         public ResponseEntity<WishResponse> updateForHost(
                         Principal principal,

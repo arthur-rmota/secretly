@@ -65,6 +65,11 @@ public class SecurityConfig {
                                                                 "/api/guest/*/wishes/*")
                                                 .permitAll()
 
+                                                .requestMatchers(
+                                                                HttpMethod.DELETE,
+                                                                "/api/guest/*/wishes/*")
+                                                .permitAll()
+
                                                 .anyRequest().authenticated())
 
                                 .formLogin(form -> form.disable())
