@@ -68,4 +68,41 @@ describe('WishService', () => {
 
     expect(await result).toEqual(response);
   });
+  it.each([
+    { mode: 'host', url: '/api/events/event-123/wishes' },
+    { mode: 'guest', url: '/api/guest/event-123/wishes' },
+  ])('should list wishes for $mode', async ({ mode, url }) => {
+    const response = [
+      {
+        id: 'wish-123',
+        name: 'Livro',
+        description: null,
+        hasImage: true,
+        createdAt: '2026-12-09T12:00:00Z',
+        updatedAt: '2026-12-09T12:00:00Z',
+      },
+    ];
+
+    const result = firstValueFrom(
+      mode === 'host' ? service.listForHost('event-123') : service.listForGuest('event-123'),
+    );
+
+    const request = httpTesting.expectOne(url);
+
+    expect(request.request.method).toBe('GET');
+
+    request.flush(response);
+
+    expect(await result).toEqual(response);
+  });
+
+  it('should generate protected image URLs', () => {
+    expect(service.getHostImageUrl('event-123', 'wish-123')).toBe(
+      '/api/events/event-123/wishes/wish-123/image',
+    );
+
+    expect(service.getGuestImageUrl('invite-123', 'wish-123')).toBe(
+      '/api/guest/invite-123/wishes/wish-123/image',
+    );
+  });
 });

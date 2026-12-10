@@ -73,6 +73,10 @@ describe('GuestDashboard', () => {
           useValue: {
             createForHost: vi.fn(),
             createForGuest: vi.fn(),
+            listForHost: vi.fn().mockReturnValue(of([])),
+            listForGuest: vi.fn().mockReturnValue(of([])),
+            getHostImageUrl: vi.fn(),
+            getGuestImageUrl: vi.fn(),
           },
         },
       ],
