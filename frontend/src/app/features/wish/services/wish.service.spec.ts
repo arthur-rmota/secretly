@@ -105,4 +105,50 @@ describe('WishService', () => {
       '/api/guest/invite-123/wishes/wish-123/image',
     );
   });
+
+  it.each([
+    {
+      mode: 'host',
+      url: '/api/events/event-123/wishes/wish-123',
+    },
+    {
+      mode: 'guest',
+      url: '/api/guest/event-123/wishes/wish-123',
+    },
+  ])('should update wishes as $mode', async ({ mode, url }) => {
+    const request = {
+      name: 'Teclado',
+      description: 'Mecânico',
+    };
+
+    const response = {
+      id: 'wish-123',
+      ...request,
+      hasImage: false,
+      createdAt: '2026-12-09T12:00:00Z',
+      updatedAt: '2026-12-09T13:00:00Z',
+    };
+
+    const result = firstValueFrom(
+      mode === 'host'
+        ? service.updateForHost('event-123', 'wish-123', request, 'REMOVE', null)
+        : service.updateForGuest('event-123', 'wish-123', request, 'REMOVE', null),
+    );
+
+    httpTesting.expectOne('/api/auth/csrf').flush(null);
+
+    const httpRequest = httpTesting.expectOne(url);
+
+    expect(httpRequest.request.method).toBe('PUT');
+
+    const body = httpRequest.request.body as FormData;
+
+    expect(body.has('wish')).toBe(true);
+    expect(body.get('imageAction')).toBe('REMOVE');
+    expect(body.has('image')).toBe(false);
+
+    httpRequest.flush(response);
+
+    expect(await result).toEqual(response);
+  });
 });

@@ -9,11 +9,15 @@ describe('WishCreate', () => {
   const serviceMock = {
     createForHost: vi.fn(),
     createForGuest: vi.fn(),
+    updateForHost: vi.fn(),
+    updateForGuest: vi.fn(),
   };
 
   beforeEach(async () => {
     serviceMock.createForHost.mockReset();
     serviceMock.createForGuest.mockReset();
+    serviceMock.updateForHost.mockReset();
+    serviceMock.updateForGuest.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [WishCreate],
@@ -104,5 +108,55 @@ describe('WishCreate', () => {
     expect(component.showForm()).toBe(false);
 
     expect(serviceMock.createForHost).not.toHaveBeenCalled();
+  });
+  it.each(['host', 'guest'] as const)('should update wish as %s', (mode) => {
+    const fixture = createComponent(mode);
+    const component = fixture.componentInstance;
+
+    const wish = {
+      id: 'wish-123',
+      name: 'Livro',
+      description: null,
+      hasImage: true,
+      createdAt: '2026-12-09T12:00:00Z',
+      updatedAt: '2026-12-09T12:00:00Z',
+    };
+
+    const updated = vi.fn();
+
+    component.wishUpdated.subscribe(updated);
+
+    serviceMock.updateForHost.mockReturnValue(of(wish));
+    serviceMock.updateForGuest.mockReturnValue(of(wish));
+
+    component.openEdit(wish);
+
+    expect(component.isEditing()).toBe(true);
+    expect(component.form.controls.name.value).toBe('Livro');
+
+    component.form.controls.name.setValue('Teclado');
+
+    component.toggleExistingImage();
+
+    component.submit();
+
+    const method = mode === 'host' ? serviceMock.updateForHost : serviceMock.updateForGuest;
+
+    expect(method).toHaveBeenCalledWith(
+      'event-123',
+      'wish-123',
+      {
+        name: 'Teclado',
+        description: null,
+      },
+      'REMOVE',
+      null,
+    );
+
+    expect(updated).toHaveBeenCalledOnce();
+    expect(component.showForm()).toBe(false);
+    expect(component.isEditing()).toBe(false);
+
+    expect(component.success()).toBe('Desejo atualizado com sucesso!');
   });
 });

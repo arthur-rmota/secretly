@@ -195,4 +195,46 @@ describe('WishList', () => {
 
     expect(serviceMock.listForHost).toHaveBeenLastCalledWith('event-456');
   });
+  it('should reload after wish update', async () => {
+    serviceMock.listForHost.mockReturnValue(of([wish]));
+
+    const fixture = await createComponent();
+
+    const updatedWish = {
+      ...wish,
+      name: 'Teclado',
+      description: 'Mecânico',
+    };
+
+    serviceMock.listForHost.mockReturnValue(of([updatedWish]));
+
+    const creator = fixture.debugElement.query(By.directive(WishCreate))
+      .componentInstance as WishCreate;
+
+    creator.wishUpdated.emit();
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(serviceMock.listForHost).toHaveBeenCalledTimes(2);
+
+    expect(fixture.componentInstance.state()).toEqual({
+      status: 'ready',
+      wishes: [updatedWish],
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('Teclado');
+  });
+
+  it('should hide edit button in closed events', async () => {
+    serviceMock.listForHost.mockReturnValue(of([wish]));
+
+    const fixture = await createComponent();
+
+    fixture.componentRef.setInput('eventStatus', 'CLOSED');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.edit-wish-button')).toBeNull();
+  });
 });
