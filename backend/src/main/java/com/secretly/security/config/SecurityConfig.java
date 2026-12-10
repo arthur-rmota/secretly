@@ -60,6 +60,11 @@ public class SecurityConfig {
                                                                 "/api/guest/*/wishes")
                                                 .permitAll()
 
+                                                .requestMatchers(
+                                                                HttpMethod.PUT,
+                                                                "/api/guest/*/wishes/*")
+                                                .permitAll()
+
                                                 .anyRequest().authenticated())
 
                                 .formLogin(form -> form.disable())

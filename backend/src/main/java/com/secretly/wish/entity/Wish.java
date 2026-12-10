@@ -89,4 +89,16 @@ public class Wish {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void updateInformation(
+            String name,
+            String description) {
+
+        this.name = name;
+        this.description = description;
+    }
+
+    public void updateImage(String imageKey) {
+        this.imageKey = imageKey;
+    }
 }

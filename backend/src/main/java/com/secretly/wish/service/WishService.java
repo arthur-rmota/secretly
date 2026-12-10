@@ -14,195 +14,321 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.secretly.wish.enums.ImageAction;
 import java.util.UUID;
 
 @Service
 public class WishService {
 
-    private final WishRepository wishRepository;
-    private final ParticipantService participantService;
-    private final ImageStorageService imageStorageService;
+        private final WishRepository wishRepository;
+        private final ParticipantService participantService;
+        private final ImageStorageService imageStorageService;
 
-    public WishService(
-            WishRepository wishRepository,
-            ParticipantService participantService,
-            ImageStorageService imageStorageService) {
+        public WishService(
+                        WishRepository wishRepository,
+                        ParticipantService participantService,
+                        ImageStorageService imageStorageService) {
 
-        this.wishRepository = wishRepository;
-        this.participantService = participantService;
-        this.imageStorageService = imageStorageService;
-    }
-
-    @Transactional
-    public WishResponse createForHost(
-            String hostEmail,
-            UUID eventId,
-            CreateWishRequest request,
-            MultipartFile image) {
-
-        Participant participant = participantService
-                .requireHostForUpdate(hostEmail, eventId);
-
-        return create(participant, request, image);
-    }
-
-    @Transactional
-    public WishResponse createForGuest(
-            UUID inviteCode,
-            String accessToken,
-            CreateWishRequest request,
-            MultipartFile image) {
-
-        Participant participant = participantService
-                .requireGuestForUpdate(
-                        inviteCode, accessToken);
-
-        return create(participant, request, image);
-    }
-
-    private WishResponse create(
-            Participant participant,
-            CreateWishRequest request,
-            MultipartFile image) {
-
-        if (participant.getEvent().getStatus() == EventStatus.CLOSED) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Este evento está encerrado.");
+                this.wishRepository = wishRepository;
+                this.participantService = participantService;
+                this.imageStorageService = imageStorageService;
         }
 
-        String name = request.name() == null
-                ? ""
-                : request.name().strip();
+        @Transactional
+        public WishResponse createForHost(
+                        String hostEmail,
+                        UUID eventId,
+                        CreateWishRequest request,
+                        MultipartFile image) {
 
-        if (name.isBlank() || name.length() > 120) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Informe um nome válido para o presente.");
+                Participant participant = participantService
+                                .requireHostForUpdate(hostEmail, eventId);
+
+                return create(participant, request, image);
         }
 
-        String description = request.description() == null
-                ? null
-                : request.description().strip();
+        @Transactional
+        public WishResponse createForGuest(
+                        UUID inviteCode,
+                        String accessToken,
+                        CreateWishRequest request,
+                        MultipartFile image) {
 
-        if (description != null) {
-            if (description.length() > 1000) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "A descrição deve possuir até 1000 caracteres.");
-            }
+                Participant participant = participantService
+                                .requireGuestForUpdate(
+                                                inviteCode, accessToken);
 
-            if (description.isBlank()) {
-                description = null;
-            }
+                return create(participant, request, image);
         }
 
-        String imageKey = null;
+        private WishResponse create(
+                        Participant participant,
+                        CreateWishRequest request,
+                        MultipartFile image) {
 
-        if (image != null && !image.isEmpty()) {
-            imageKey = imageStorageService
-                    .uploadWishImage(image);
+                requireEditableEvent(participant);
+
+                String name = normalizeName(request.name());
+
+                String description = normalizeDescription(
+                                request.description());
+
+                String imageKey = null;
+
+                if (image != null && !image.isEmpty()) {
+                        imageKey = imageStorageService
+                                        .uploadWishImage(image);
+                }
+
+                Wish wish = new Wish(
+                                participant,
+                                name,
+                                description,
+                                imageKey);
+
+                Wish savedWish = wishRepository.saveAndFlush(wish);
+
+                return toResponse(savedWish);
         }
 
-        Wish wish = new Wish(
-                participant,
-                name,
-                description,
-                imageKey);
-
-        Wish savedWish = wishRepository.saveAndFlush(wish);
-
-        return toResponse(savedWish);
-    }
-
-    private WishResponse toResponse(Wish wish) {
-        return new WishResponse(
-                wish.getId(),
-                wish.getName(),
-                wish.getDescription(),
-                wish.getImageKey() != null,
-                wish.getCreatedAt(),
-                wish.getUpdatedAt());
-    }
-
-    private List<WishResponse> list(
-            Participant participant) {
-
-        return wishRepository.findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
-                participant.getId())
-                .stream()
-                .map(this::toResponse)
-                .toList();
-    }
-
-    private ImageStorageService.StoredImage getImage(
-            Participant participant,
-            UUID wishId) {
-
-        Wish wish = wishRepository
-                .findByIdAndParticipant_Id(
-                        wishId,
-                        participant.getId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Desejo não encontrado."));
-
-        String imageKey = wish.getImageKey();
-
-        if (imageKey == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Imagem não encontrada.");
+        private void requireEditableEvent(Participant participant) {
+                if (participant.getEvent().getStatus() == EventStatus.CLOSED) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Este evento está encerrado.");
+                }
         }
 
-        return imageStorageService.downloadImage(imageKey);
-    }
+        private String normalizeName(String value) {
+                String name = value == null ? "" : value.strip();
 
-    @Transactional(readOnly = true)
-    public List<WishResponse> listForHost(
-            String hostEmail,
-            UUID eventId) {
+                if (name.isBlank() || name.length() > 120) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Informe um nome válido para o presente.");
+                }
 
-        Participant participant = participantService
-                .requireHostForRead(hostEmail, eventId);
+                return name;
+        }
 
-        return list(participant);
-    }
+        private String normalizeDescription(String value) {
+                if (value == null) {
+                        return null;
+                }
 
-    @Transactional(readOnly = true)
-    public List<WishResponse> listForGuest(
-            UUID inviteCode,
-            String accessToken) {
+                String description = value.strip();
 
-        Participant participant = participantService
-                .requireGuestForRead(inviteCode, accessToken);
+                if (description.length() > 1000) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "A descrição deve possuir até 1000 caracteres.");
+                }
 
-        return list(participant);
-    }
+                return description.isBlank() ? null : description;
+        }
 
-    @Transactional(readOnly = true)
-    public ImageStorageService.StoredImage getImageForHost(
-            String hostEmail,
-            UUID eventId,
-            UUID wishId) {
+        private WishResponse toResponse(Wish wish) {
+                return new WishResponse(
+                                wish.getId(),
+                                wish.getName(),
+                                wish.getDescription(),
+                                wish.getImageKey() != null,
+                                wish.getCreatedAt(),
+                                wish.getUpdatedAt());
+        }
 
-        Participant participant = participantService
-                .requireHostForRead(hostEmail, eventId);
+        private List<WishResponse> list(
+                        Participant participant) {
 
-        return getImage(participant, wishId);
-    }
+                return wishRepository.findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
+                                participant.getId())
+                                .stream()
+                                .map(this::toResponse)
+                                .toList();
+        }
 
-    @Transactional(readOnly = true)
-    public ImageStorageService.StoredImage getImageForGuest(
-            UUID inviteCode,
-            String accessToken,
-            UUID wishId) {
+        private ImageStorageService.StoredImage getImage(
+                        Participant participant,
+                        UUID wishId) {
 
-        Participant participant = participantService
-                .requireGuestForRead(inviteCode, accessToken);
+                Wish wish = wishRepository
+                                .findByIdAndParticipant_Id(
+                                                wishId,
+                                                participant.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Desejo não encontrado."));
 
-        return getImage(participant, wishId);
-    }
+                String imageKey = wish.getImageKey();
+
+                if (imageKey == null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Imagem não encontrada.");
+                }
+
+                return imageStorageService.downloadImage(imageKey);
+        }
+
+        @Transactional(readOnly = true)
+        public List<WishResponse> listForHost(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Participant participant = participantService
+                                .requireHostForRead(hostEmail, eventId);
+
+                return list(participant);
+        }
+
+        @Transactional(readOnly = true)
+        public List<WishResponse> listForGuest(
+                        UUID inviteCode,
+                        String accessToken) {
+
+                Participant participant = participantService
+                                .requireGuestForRead(inviteCode, accessToken);
+
+                return list(participant);
+        }
+
+        @Transactional(readOnly = true)
+        public ImageStorageService.StoredImage getImageForHost(
+                        String hostEmail,
+                        UUID eventId,
+                        UUID wishId) {
+
+                Participant participant = participantService
+                                .requireHostForRead(hostEmail, eventId);
+
+                return getImage(participant, wishId);
+        }
+
+        @Transactional(readOnly = true)
+        public ImageStorageService.StoredImage getImageForGuest(
+                        UUID inviteCode,
+                        String accessToken,
+                        UUID wishId) {
+
+                Participant participant = participantService
+                                .requireGuestForRead(inviteCode, accessToken);
+
+                return getImage(participant, wishId);
+        }
+
+        @Transactional
+        public WishResponse updateForHost(
+                        String hostEmail,
+                        UUID eventId,
+                        UUID wishId,
+                        CreateWishRequest request,
+                        ImageAction imageAction,
+                        MultipartFile image) {
+
+                Participant participant = participantService
+                                .requireHostForUpdate(hostEmail, eventId);
+
+                return update(
+                                participant, wishId, request,
+                                imageAction, image);
+        }
+
+        @Transactional
+        public WishResponse updateForGuest(
+                        UUID inviteCode,
+                        String accessToken,
+                        UUID wishId,
+                        CreateWishRequest request,
+                        ImageAction imageAction,
+                        MultipartFile image) {
+
+                Participant participant = participantService
+                                .requireGuestForUpdate(inviteCode, accessToken);
+
+                return update(
+                                participant, wishId, request,
+                                imageAction, image);
+        }
+
+        private WishResponse update(
+                        Participant participant,
+                        UUID wishId,
+                        CreateWishRequest request,
+                        ImageAction imageAction,
+                        MultipartFile image) {
+
+                Wish wish = wishRepository
+                                .findByIdAndParticipant_Id(
+                                                wishId,
+                                                participant.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Desejo não encontrado."));
+
+                requireEditableEvent(participant);
+
+                String name = normalizeName(request.name());
+                String description = normalizeDescription(
+                                request.description());
+
+                validateImageAction(imageAction, image);
+
+                wish.updateInformation(name, description);
+
+                applyImageAction(wish, imageAction, image);
+
+                return toResponse(wishRepository.saveAndFlush(wish));
+        }
+
+        private void validateImageAction(
+                        ImageAction action,
+                        MultipartFile image) {
+
+                if (action == null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Informe a operação da imagem.");
+                }
+
+                if (action == ImageAction.REPLACE) {
+                        if (image == null || image.isEmpty()) {
+                                throw new ResponseStatusException(
+                                                HttpStatus.BAD_REQUEST,
+                                                "Selecione uma nova imagem.");
+                        }
+
+                        return;
+                }
+
+                if (image != null) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "A operação selecionada não permite enviar uma imagem.");
+                }
+        }
+
+        private void applyImageAction(
+                        Wish wish,
+                        ImageAction action,
+                        MultipartFile image) {
+
+                String previousKey = wish.getImageKey();
+
+                switch (action) {
+                        case KEEP -> {
+                                return;
+                        }
+
+                        case REMOVE -> wish.updateImage(null);
+
+                        case REPLACE -> {
+                                String newKey = imageStorageService
+                                                .uploadWishImage(image);
+
+                                wish.updateImage(newKey);
+                        }
+                }
+
+                imageStorageService.deleteAfterCommit(previousKey);
+        }
 }
