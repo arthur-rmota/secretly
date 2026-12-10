@@ -74,6 +74,30 @@ export class EventService {
         ),
       );
   }
+
+  closeRegistrations(eventId: string): Observable<EventSummary> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.post<EventSummary>(
+            `${this.baseUrl}/${encodeURIComponent(eventId)}/close-registrations`,
+            null,
+          ),
+        ),
+      );
+  }
+
+  draw(eventId: string): Observable<void> {
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(
+        switchMap(() =>
+          this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(eventId)}/draw`, null),
+        ),
+      );
+  }
+  
   close(eventId: string): Observable<EventSummary> {
     return this.http
       .get<void>('/api/auth/csrf')

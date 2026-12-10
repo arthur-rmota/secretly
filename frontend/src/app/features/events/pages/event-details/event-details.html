@@ -108,6 +108,94 @@
                   Editar evento
                 </a>
 
+                @if (view.event.status === 'OPEN' || view.event.status === 'REGISTRATION_CLOSED') {
+                  <button
+                    type="button"
+                    class="primary-button"
+                    [disabled]="processingDraw()"
+                    (click)="drawError.set(''); drawDialog.showModal()"
+                  >
+                    {{ view.event.status === 'OPEN' ? 'Fechar inscrições' : 'Realizar sorteio' }}
+                  </button>
+
+                  <dialog
+                    #drawDialog
+                    class="close-dialog"
+                    aria-labelledby="draw-title"
+                    aria-describedby="draw-description"
+                    (click)="onDrawDialogClick($event, drawDialog)"
+                    (cancel)="processingDraw() && $event.preventDefault()"
+                  >
+                    <div class="dialog-content">
+                      <header class="dialog-header">
+                        <h2 id="draw-title">
+                          {{
+                            view.event.status === 'OPEN'
+                              ? 'Fechar inscrições?'
+                              : 'Realizar sorteio?'
+                          }}
+                        </h2>
+
+                        <p id="draw-description">
+                          @if (view.event.status === 'OPEN') {
+                            Novos participantes não poderão entrar no evento após o fechamento das
+                            inscrições.
+                          } @else {
+                            Tudo pronto para descobrir quem vai presentear quem? Confirme para
+                            realizar o sorteio.
+                          }
+                        </p>
+                      </header>
+
+                      <ul class="dialog-summary draw-summary">
+                        @if (view.event.status === 'OPEN') {
+                          <li>O convite coletivo deixará de aceitar participantes.</li>
+                          <li>O sorteio ainda não será realizado.</li>
+                        } @else {
+                          <li>São necessários pelo menos três participantes.</li>
+                          <li>Cada participante sorteará uma pessoa.</li>
+                          <li>Os resultados serão individuais e secretos.</li>
+                        }
+                      </ul>
+
+                      @if (drawError()) {
+                        <p class="close-error" role="alert">
+                          {{ drawError() }}
+                        </p>
+                      }
+
+                      <div class="dialog-actions">
+                        <button
+                          type="button"
+                          class="secondary-button"
+                          autofocus
+                          [disabled]="processingDraw()"
+                          (click)="drawDialog.close()"
+                        >
+                          Cancelar
+                        </button>
+
+                        <button
+                          type="button"
+                          class="primary-button"
+                          [disabled]="processingDraw()"
+                          (click)="executeDrawAction()"
+                        >
+                          @if (processingDraw()) {
+                            Aguarde...
+                          } @else {
+                            {{
+                              view.event.status === 'OPEN'
+                                ? 'Fechar inscrições'
+                                : 'Realizar sorteio'
+                            }}
+                          }
+                        </button>
+                      </div>
+                    </div>
+                  </dialog>
+                }
+
                 @if (view.event.status === 'DRAWN') {
                   <button
                     type="button"
