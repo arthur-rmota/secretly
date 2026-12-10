@@ -3,9 +3,8 @@ package com.secretly.wish.controller;
 import com.secretly.wish.dto.CreateWishRequest;
 import com.secretly.wish.dto.WishResponse;
 import com.secretly.wish.service.WishService;
-
 import jakarta.validation.Valid;
-
+import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -60,5 +59,65 @@ public class WishController {
                         accessToken,
                         request,
                         image));
+    }
+
+    @GetMapping("/events/{eventId}/wishes")
+    public ResponseEntity<List<WishResponse>> listForHost(
+            Principal principal,
+            @PathVariable UUID eventId) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(wishService.listForHost(
+                        principal.getName(),
+                        eventId));
+    }
+
+    @GetMapping("/guest/{inviteCode}/wishes")
+    public ResponseEntity<List<WishResponse>> listForGuest(
+            @PathVariable UUID inviteCode,
+            @CookieValue(name = GUEST_COOKIE, required = false) String accessToken) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(wishService.listForGuest(
+                        inviteCode,
+                        accessToken));
+    }
+
+    @GetMapping("/events/{eventId}/wishes/{wishId}/image")
+    public ResponseEntity<byte[]> getImageForHost(
+            Principal principal,
+            @PathVariable UUID eventId,
+            @PathVariable UUID wishId) {
+
+        var image = wishService.getImageForHost(
+                principal.getName(),
+                eventId,
+                wishId);
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(image.contentType()))
+                .cacheControl(CacheControl.noStore())
+                .body(image.content());
+    }
+
+    @GetMapping("/guest/{inviteCode}/wishes/{wishId}/image")
+    public ResponseEntity<byte[]> getImageForGuest(
+            @PathVariable UUID inviteCode,
+            @PathVariable UUID wishId,
+            @CookieValue(name = GUEST_COOKIE, required = false) String accessToken) {
+
+        var image = wishService.getImageForGuest(
+                inviteCode,
+                accessToken,
+                wishId);
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(image.contentType()))
+                .cacheControl(CacheControl.noStore())
+                .body(image.content());
     }
 }
