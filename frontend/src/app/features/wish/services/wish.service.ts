@@ -71,6 +71,22 @@ export class WishService {
     );
   }
 
+  deleteForHost(eventId: string, wishId: string): Observable<void> {
+    return this.delete(
+      `/api/events/${encodeURIComponent(eventId)}/wishes/${encodeURIComponent(wishId)}`,
+    );
+  }
+
+  deleteForGuest(inviteCode: string, wishId: string): Observable<void> {
+    return this.delete(
+      `/api/guest/${encodeURIComponent(inviteCode)}/wishes/${encodeURIComponent(wishId)}`,
+    );
+  }
+
+  private delete(url: string): Observable<void> {
+    return this.http.get<void>('/api/auth/csrf').pipe(switchMap(() => this.http.delete<void>(url)));
+  }
+
   private update(
     url: string,
     request: CreateWishRequest,

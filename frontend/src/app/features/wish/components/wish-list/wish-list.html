@@ -10,6 +10,12 @@
     [class.guest-wishes]="mode() === 'guest'"
   />
 
+  @if (removeSuccess()) {
+    <p class="remove-success" role="status">
+      {{ removeSuccess() }}
+    </p>
+  }
+
   @if (state(); as view) {
     @switch (view.status) {
       @case ('loading') {
@@ -58,7 +64,7 @@
                       <button
                         type="button"
                         class="edit-wish-button"
-                        [disabled]="wishForm.showForm() || wishForm.saving()"
+                        [disabled]="wishForm.showForm() || wishForm.saving() || removing()"
                         [attr.aria-label]="'Editar ' + wish.name"
                         (click)="
                           wishForm.openEdit(wish); wishSection.scrollIntoView({ block: 'start' })
@@ -80,6 +86,31 @@
                         </svg>
 
                         Editar
+                      </button>
+
+                      <button
+                        type="button"
+                        class="remove-wish-button"
+                        [disabled]="wishForm.showForm() || wishForm.saving() || removing()"
+                        [attr.aria-label]="'Remover ' + wish.name"
+                        (click)="openRemove(wish, removeDialog)"
+                      >
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M3 6h18M19 6v14H5V6M9 6V3h6v3" />
+                          <path d="M10 10v6M14 10v6" />
+                        </svg>
+
+                        Remover
                       </button>
                     </div>
                   }
@@ -104,3 +135,70 @@
     }
   }
 </section>
+
+<dialog
+  #removeDialog
+  class="remove-dialog"
+  aria-labelledby="remove-wish-title"
+  aria-describedby="remove-wish-description"
+  (click)="onRemoveDialogClick($event, removeDialog)"
+  (cancel)="removing() && $event.preventDefault()"
+>
+  <div class="remove-dialog-content">
+    <div class="remove-dialog-icon">
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 6h18M19 6v14H5V6M9 6V3h6v3" />
+        <path d="M10 10v6M14 10v6" />
+      </svg>
+    </div>
+
+    <header class="remove-dialog-header">
+      <h2 id="remove-wish-title">Remover desejo?</h2>
+
+      <p id="remove-wish-description">
+        Tem certeza de que deseja remover
+        <strong>{{ wishToRemove()?.name }}</strong>
+        da sua lista de desejos?
+      </p>
+    </header>
+
+    <p class="remove-warning">Esta ação não pode ser desfeita.</p>
+
+    @if (removeError()) {
+      <p class="remove-error" role="alert">
+        {{ removeError() }}
+      </p>
+    }
+
+    <div class="remove-dialog-actions">
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="removing()"
+        (click)="removeDialog.close()"
+        autofocus
+      >
+        Cancelar
+      </button>
+
+      <button
+        type="button"
+        class="danger-button"
+        [disabled]="removing() || !canRemove()"
+        (click)="removeWish(removeDialog)"
+      >
+        {{ removing() ? 'Removendo...' : 'Remover' }}
+      </button>
+    </div>
+  </div>
+</dialog>
