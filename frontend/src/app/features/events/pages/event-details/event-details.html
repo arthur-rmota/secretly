@@ -39,14 +39,13 @@
 
           <app-participant-list [eventId]="view.event.id" [eventStatus]="view.event.status" />
 
-          <app-wish-create
-          class="host-wishes"
+          <app-wish-list
+            class="host-wishes"
             mode="host"
             [contextId]="view.event.id"
             [eventStatus]="view.event.status"
             (accessExpired)="retry()"
           />
-
           <!-- Evento encerrado -->
           @if (view.event.status === 'CLOSED') {
             <footer class="closed-notice" role="status">

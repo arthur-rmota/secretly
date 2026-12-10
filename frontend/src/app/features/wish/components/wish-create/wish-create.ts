@@ -25,20 +25,15 @@ export class WishCreate {
   readonly mode = input.required<WishMode>();
   readonly contextId = input.required<string>();
   readonly eventStatus = input.required<EventStatus>();
-
   readonly accessExpired = output<void>();
-
+  readonly wishCreated = output<void>();
   readonly canCreate = computed(() => this.eventStatus() !== 'CLOSED');
-
   readonly showForm = signal(false);
   readonly saving = signal(false);
-
   readonly image = signal<File | null>(null);
   readonly imageError = signal('');
-
   readonly error = signal('');
   readonly success = signal('');
-
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -139,6 +134,7 @@ export class WishCreate {
           this.showForm.set(false);
 
           this.success.set('Desejo adicionado com sucesso!');
+          this.wishCreated.emit();
         },
 
         error: (error: HttpErrorResponse) => {

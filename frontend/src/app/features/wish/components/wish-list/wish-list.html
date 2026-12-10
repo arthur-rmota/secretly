@@ -1,0 +1,73 @@
+<section class="wish-list-section">
+  <app-wish-create
+    [mode]="mode()"
+    [contextId]="contextId()"
+    [eventStatus]="eventStatus()"
+    (wishCreated)="retry()"
+    (accessExpired)="accessExpired.emit()"
+    [class.guest-wishes]="mode() === 'guest'"
+  />
+
+  @if (state(); as view) {
+    @switch (view.status) {
+      @case ('loading') {
+        <div class="feedback-state" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+
+          <p>Carregando seus desejos...</p>
+        </div>
+      }
+
+      @case ('ready') {
+        @if (view.wishes.length === 0) {
+          <div class="empty-state">
+            <h3>Nenhum desejo adicionado</h3>
+
+            <p>Sua lista de desejos está vazia.</p>
+          </div>
+        } @else {
+          <div class="wish-list-header">
+            <h3>Meus presentes</h3>
+
+            <span>{{ view.wishes.length }} item(ns)</span>
+          </div>
+
+          <div class="wish-grid">
+            @for (wish of view.wishes; track wish.id) {
+              <article class="wish-card">
+                @if (wish.hasImage) {
+                  <img
+                    class="wish-image"
+                    [src]="getImageUrl(wish.id)"
+                    [alt]="'Foto de ' + wish.name"
+                    loading="lazy"
+                  />
+                }
+
+                <div class="wish-content">
+                  <h3>{{ wish.name }}</h3>
+
+                  @if (wish.description) {
+                    <p>{{ wish.description }}</p>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      }
+
+      @case ('error') {
+        <div class="feedback-state" role="alert">
+          <p>Não foi possível carregar seus desejos.</p>
+
+          <button type="button" (click)="retry()">Tentar novamente</button>
+        </div>
+      }
+
+      @case ('unauthorized') {
+        <p role="alert">Seu acesso expirou.</p>
+      }
+    }
+  }
+</section>

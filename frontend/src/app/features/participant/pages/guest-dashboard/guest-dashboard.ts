@@ -1,18 +1,13 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { WishCreate } from '../../../wish/components/wish-create/wish-create';
+import { WishList } from '../../../wish/components/wish-list/wish-list';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
-
 import { ParticipantService } from '../../services/participant.service';
 import { GuestSessionResponse } from '../../models/participant.model';
-
 import { EventService } from '../../../events/services/event.service';
-
 import { EventStatus, PublicInviteResponse } from '../../../events/models/event.model';
-
 import { formatEventDate, formatEventBudget } from '../../../events/utils/event-display';
 
 type DashboardState =
@@ -27,7 +22,7 @@ type DashboardState =
 
 @Component({
   selector: 'app-guest-dashboard',
-  imports: [RouterLink, WishCreate],
+  imports: [RouterLink, WishList],
   templateUrl: './guest-dashboard.html',
   styleUrls: ['../../../events/pages/public-invite/public-invite.scss', './guest-dashboard.scss'],
 })

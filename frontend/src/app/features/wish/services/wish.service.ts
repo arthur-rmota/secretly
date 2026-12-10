@@ -26,6 +26,22 @@ export class WishService {
     return this.create(`/api/guest/${encodeURIComponent(inviteCode)}/wishes`, request, image);
   }
 
+  listForHost(eventId: string): Observable<WishResponse[]> {
+    return this.http.get<WishResponse[]>(`/api/events/${encodeURIComponent(eventId)}/wishes`);
+  }
+
+  listForGuest(inviteCode: string): Observable<WishResponse[]> {
+    return this.http.get<WishResponse[]>(`/api/guest/${encodeURIComponent(inviteCode)}/wishes`);
+  }
+
+  getHostImageUrl(eventId: string, wishId: string): string {
+    return `/api/events/${encodeURIComponent(eventId)}/wishes/${encodeURIComponent(wishId)}/image`;
+  }
+
+  getGuestImageUrl(inviteCode: string, wishId: string): string {
+    return `/api/guest/${encodeURIComponent(inviteCode)}/wishes/${encodeURIComponent(wishId)}/image`;
+  }
+
   private create(
     url: string,
     request: CreateWishRequest,
