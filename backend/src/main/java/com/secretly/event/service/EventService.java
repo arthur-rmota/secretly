@@ -463,4 +463,26 @@ public class EventService {
                 return imageStorageService.downloadImage(
                                 event.getCoverImageKey());
         }
+
+        @Transactional
+        public EventSummaryResponse closeRegistrations(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = eventRepository
+                                .findForUpdateByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                if (event.getStatus() != EventStatus.OPEN) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "As inscrições não estão abertas.");
+                }
+
+                event.closeRegistrations();
+
+                return toSummaryResponse(event);
+        }
 }

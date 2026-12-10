@@ -152,6 +152,14 @@ public class Event {
         this.coverImageKey = coverImageKey;
     }
 
+    public void closeRegistrations() {
+        this.status = EventStatus.REGISTRATION_CLOSED;
+    }
+
+    public void markAsDrawn() {
+        this.status = EventStatus.DRAWN;
+    }
+
     public void close() {
         this.status = EventStatus.CLOSED;
     }
