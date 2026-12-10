@@ -151,4 +151,42 @@ describe('WishService', () => {
 
     expect(await result).toEqual(response);
   });
+  it.each([
+    {
+      mode: 'host',
+      url: '/api/events/event-123/wishes/wish-123',
+    },
+    {
+      mode: 'guest',
+      url: '/api/guest/event-123/wishes/wish-123',
+    },
+  ])('should delete wishes as $mode', async ({ mode, url }) => {
+    const result = firstValueFrom(
+      mode === 'host'
+        ? service.deleteForHost('event-123', 'wish-123')
+        : service.deleteForGuest('event-123', 'wish-123'),
+    );
+
+    const csrf = httpTesting.expectOne('/api/auth/csrf');
+
+    expect(csrf.request.method).toBe('GET');
+
+    httpTesting.expectNone(url);
+
+    csrf.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    const request = httpTesting.expectOne(url);
+
+    expect(request.request.method).toBe('DELETE');
+
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    expect(await result).toBeNull();
+  });
 });

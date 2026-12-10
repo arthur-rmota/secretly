@@ -26,6 +26,8 @@ describe('WishList', () => {
     getGuestImageUrl: vi.fn(),
     createForHost: vi.fn(),
     createForGuest: vi.fn(),
+    deleteForHost: vi.fn(),
+    deleteForGuest: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -236,5 +238,108 @@ describe('WishList', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.edit-wish-button')).toBeNull();
+  });
+  it.each(['host', 'guest'] as const)('should remove wish as %s', async (mode) => {
+    const listMethod = mode === 'host' ? serviceMock.listForHost : serviceMock.listForGuest;
+
+    const deleteMethod = mode === 'host' ? serviceMock.deleteForHost : serviceMock.deleteForGuest;
+
+    listMethod.mockReturnValue(of([wish]));
+
+    const fixture = await createComponent(mode);
+    const component = fixture.componentInstance;
+
+    const dialog = {
+      showModal: vi.fn(),
+      close: vi.fn(),
+    } as unknown as HTMLDialogElement;
+
+    component.openRemove(wish, dialog);
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+
+    expect(component.wishToRemove()).toEqual(wish);
+    expect(deleteMethod).not.toHaveBeenCalled();
+
+    deleteMethod.mockReturnValue(of(undefined));
+    listMethod.mockReturnValue(of([]));
+
+    component.removeWish(dialog);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(deleteMethod).toHaveBeenCalledWith('event-123', wish.id);
+
+    expect(dialog.close).toHaveBeenCalledOnce();
+
+    expect(component.removing()).toBe(false);
+
+    expect(component.removeSuccess()).toBe('Desejo removido com sucesso!');
+
+    expect(component.state()).toEqual({
+      status: 'ready',
+      wishes: [],
+    });
+
+    expect(fixture.nativeElement.textContent).toContain('Nenhum desejo adicionado');
+  });
+
+  it('should preserve wish when deletion fails', async () => {
+    serviceMock.listForHost.mockReturnValue(of([wish]));
+
+    serviceMock.deleteForHost.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    const fixture = await createComponent();
+    const component = fixture.componentInstance;
+
+    const dialog = {
+      showModal: vi.fn(),
+      close: vi.fn(),
+    } as unknown as HTMLDialogElement;
+
+    component.openRemove(wish, dialog);
+    component.removeWish(dialog);
+
+    expect(component.removing()).toBe(false);
+
+    expect(component.removeError()).not.toBe('');
+
+    expect(dialog.close).not.toHaveBeenCalled();
+
+    expect(component.state()).toEqual({
+      status: 'ready',
+      wishes: [wish],
+    });
+  });
+
+  it('should prevent deletion in closed events', async () => {
+    serviceMock.listForHost.mockReturnValue(of([wish]));
+
+    const fixture = await createComponent();
+    const component = fixture.componentInstance;
+
+    fixture.componentRef.setInput('eventStatus', 'CLOSED');
+
+    fixture.detectChanges();
+
+    const dialog = {
+      showModal: vi.fn(),
+      close: vi.fn(),
+    } as unknown as HTMLDialogElement;
+
+    component.openRemove(wish, dialog);
+    component.removeWish(dialog);
+
+    expect(component.canRemove()).toBe(false);
+
+    expect(dialog.showModal).not.toHaveBeenCalled();
+
+    expect(serviceMock.deleteForHost).not.toHaveBeenCalled();
+
+    expect(fixture.nativeElement.querySelector('.remove-wish-button')).toBeNull();
   });
 });
