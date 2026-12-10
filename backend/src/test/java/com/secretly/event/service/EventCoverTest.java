@@ -1,5 +1,11 @@
 package com.secretly.event.service;
 
+import com.secretly.wish.service.WishService;
+import com.secretly.wish.repository.WishRepository;
+import com.secretly.wish.dto.CreateWishRequest;
+import com.secretly.participant.service.ParticipantService;
+import com.secretly.participant.dto.JoinEventRequest;
+import org.junit.jupiter.params.provider.ValueSource;
 import com.secretly.event.dto.CreateEventRequest;
 import com.secretly.event.enums.BudgetMode;
 import com.secretly.event.repository.EventRepository;
@@ -40,6 +46,15 @@ import static org.mockito.Mockito.*;
 @SpringBootTest
 @Transactional
 class EventCoverTest {
+
+        @Autowired
+        private WishService wishService;
+
+        @Autowired
+        private WishRepository wishRepository;
+
+        @Autowired
+        private ParticipantService participantService;
 
         @Autowired
         private EventService eventService;
@@ -388,5 +403,162 @@ class EventCoverTest {
                                 userRepository.deleteById(host.getId());
                         }
                 }
+        }
+
+        @Test
+        void shouldDownloadOwnWishImages() throws Exception {
+                User host = createHost();
+
+                var response = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                Event event = eventRepository
+                                .findById(response.id())
+                                .orElseThrow();
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var image = createImage("png");
+
+                var hostWish = wishService.createForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                new CreateWishRequest("Fone de ouvido", null),
+                                image);
+
+                var guestWish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                guest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                image);
+
+                when(s3Client.getObjectAsBytes(
+                                any(GetObjectRequest.class)))
+                                .thenReturn(ResponseBytes.fromByteArray(
+                                                GetObjectResponse.builder()
+                                                                .contentType("image/png")
+                                                                .build(),
+                                                image.getBytes()));
+
+                var hostImage = wishService.getImageForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                hostWish.id());
+
+                var guestImage = wishService.getImageForGuest(
+                                event.getInviteCode(),
+                                guest.accessToken(),
+                                guestWish.id());
+
+                assertTrue(hostWish.hasImage());
+                assertTrue(guestWish.hasImage());
+
+                assertEquals("image/png", hostImage.contentType());
+                assertEquals("image/png", guestImage.contentType());
+
+                assertArrayEquals(image.getBytes(), hostImage.content());
+                assertArrayEquals(image.getBytes(), guestImage.content());
+
+                String hostKey = wishRepository
+                                .findById(hostWish.id())
+                                .orElseThrow()
+                                .getImageKey();
+
+                String guestKey = wishRepository
+                                .findById(guestWish.id())
+                                .orElseThrow()
+                                .getImageKey();
+
+                assertNotEquals(hostKey, guestKey);
+
+                verify(s3Client).getObjectAsBytes(
+                                argThat((GetObjectRequest request) -> hostKey.equals(request.key())));
+
+                verify(s3Client).getObjectAsBytes(
+                                argThat((GetObjectRequest request) -> guestKey.equals(request.key())));
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = { true, false })
+        void shouldRejectAnotherParticipantWishImage(
+                        boolean asHost) throws Exception {
+
+                User host = createHost();
+
+                var response = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                Event event = eventRepository
+                                .findById(response.id())
+                                .orElseThrow();
+
+                var firstGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var secondGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Maria"));
+
+                var wish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                firstGuest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                createImage("png"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> {
+                                        if (asHost) {
+                                                wishService.getImageForHost(
+                                                                host.getEmail(),
+                                                                event.getId(),
+                                                                wish.id());
+                                        } else {
+                                                wishService.getImageForGuest(
+                                                                event.getInviteCode(),
+                                                                secondGuest.accessToken(),
+                                                                wish.id());
+                                        }
+                                });
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+
+                verify(s3Client, never())
+                                .getObjectAsBytes(any(GetObjectRequest.class));
+        }
+
+        @Test
+        void shouldReturnNotFoundWhenWishHasNoImage() {
+                User host = createHost();
+
+                var event = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.id(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.getImageForHost(
+                                                host.getEmail(),
+                                                event.id(),
+                                                wish.id()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+
+                verifyNoInteractions(s3Client);
         }
 }

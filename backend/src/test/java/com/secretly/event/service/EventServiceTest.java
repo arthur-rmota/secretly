@@ -1778,4 +1778,152 @@ class EventServiceTest {
                                                                 newGuest.participantId())
                                                 .isEmpty());
         }
+
+        @Test
+        void shouldReturnEmptyWishList() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                assertTrue(wishService.listForHost(
+                                host.getEmail(),
+                                event.getId()).isEmpty());
+
+                assertTrue(wishService.listForGuest(
+                                event.getInviteCode(),
+                                guest.accessToken()).isEmpty());
+        }
+
+        @Test
+        void shouldListOnlyOwnWishes() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var firstGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var secondGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Maria"));
+
+                var hostWish = wishService.createForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                new CreateWishRequest("Fone de ouvido", null),
+                                null);
+
+                var firstWish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                firstGuest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var secondWish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                secondGuest.accessToken(),
+                                new CreateWishRequest("Chocolate", null),
+                                null);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var hostWishes = wishService.listForHost(
+                                host.getEmail(),
+                                event.getId());
+
+                var firstWishes = wishService.listForGuest(
+                                event.getInviteCode(),
+                                firstGuest.accessToken());
+
+                var secondWishes = wishService.listForGuest(
+                                event.getInviteCode(),
+                                secondGuest.accessToken());
+
+                assertEquals(1, hostWishes.size());
+                assertEquals(1, firstWishes.size());
+                assertEquals(1, secondWishes.size());
+
+                assertEquals(hostWish.id(), hostWishes.get(0).id());
+                assertEquals(firstWish.id(), firstWishes.get(0).id());
+                assertEquals(secondWish.id(), secondWishes.get(0).id());
+        }
+
+        @Test
+        void shouldRejectWishListFromAnotherHost() {
+                User owner = createHost("Proprietário");
+                User otherHost = createHost("Outro anfitrião");
+
+                Event event = createTestEvent(
+                                owner, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, owner, "Proprietário"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.listForHost(
+                                                otherHost.getEmail(),
+                                                event.getId()));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectWishListWithTokenFromAnotherEvent() {
+                User host = createHost("Anfitrião");
+
+                Event firstEvent = createTestEvent(
+                                host, "Primeiro evento", null, null, null);
+
+                Event secondEvent = createTestEvent(
+                                host, "Segundo evento", null, null, null);
+
+                var guest = participantService.join(
+                                firstEvent.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.listForGuest(
+                                                secondEvent.getInviteCode(),
+                                                guest.accessToken()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectWishListWithoutGuestToken() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.listForGuest(
+                                                event.getInviteCode(),
+                                                null));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
 }
