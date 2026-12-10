@@ -1,30 +1,46 @@
 <main class="register-page">
+  <aside class="auth-presentation">
+    <div class="presentation-content">
+      <span class="presentation-eyebrow"> Pequenas surpresas. Grandes momentos. </span>
+
+      <h2>
+        Toda lembrança<br />
+        começa com uma<br />
+        <em>surpresa.</em>
+      </h2>
+
+      <p>Crie sua conta, reúna pessoas especiais e transforme presentes em boas lembranças.</p>
+
+      <img class="presentation-art" src="/images/brand/auth-gifts.webp" alt="" />
+    </div>
+  </aside>
+
   <section class="register-card">
     <div class="brand">
-      <span class="brand-icon" aria-hidden="true">🎁</span>
-      <span>Secretly</span>
+      <img
+        class="brand-logo"
+        src="/images/brand/logo.webp"
+        alt="Secretly"
+        width="1000"
+        height="320"
+      />
     </div>
-
     @if (success()) {
       <div class="success-state" role="status">
         <span class="success-icon" aria-hidden="true">✓</span>
-
         <h1>Conta criada!</h1>
-
         <p>Seu cadastro foi realizado com sucesso. Bem-vindo ao Secretly!</p>
-        <a routerLink="/login" class="success-link"> Ir para o login </a>
+        <a routerLink="/login" class="success-link submit-button">Ir para o login</a>
       </div>
     } @else {
       <header class="register-header">
         <h1>Crie sua conta</h1>
         <p>Organize momentos especiais com quem você gosta.</p>
       </header>
-
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <fieldset [disabled]="loading()">
           <div class="form-field">
             <label for="name">Nome completo</label>
-
             <input
               id="name"
               type="text"
@@ -35,15 +51,10 @@
               [attr.aria-invalid]="!!getFieldError('name')"
               aria-describedby="name-error"
             />
-
-            <span id="name-error" class="field-error">
-              {{ getFieldError('name') }}
-            </span>
+            <span id="name-error" class="field-error">{{ getFieldError('name') }}</span>
           </div>
-
           <div class="form-field">
             <label for="email">E-mail</label>
-
             <input
               id="email"
               type="email"
@@ -54,15 +65,10 @@
               [attr.aria-invalid]="!!getFieldError('email')"
               aria-describedby="email-error"
             />
-
-            <span id="email-error" class="field-error">
-              {{ getFieldError('email') }}
-            </span>
+            <span id="email-error" class="field-error">{{ getFieldError('email') }}</span>
           </div>
-
           <div class="form-field">
             <label for="password">Senha</label>
-
             <div class="password-wrapper">
               <input
                 id="password"
@@ -74,33 +80,35 @@
                 [attr.aria-invalid]="!!getFieldError('password')"
                 aria-describedby="password-hint password-error"
               />
-
               <button type="button" class="password-toggle" (click)="togglePassword()">
                 {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
               </button>
             </div>
-
-            <small id="password-hint" class="field-hint"> Utilize pelo menos 8 caracteres. </small>
-
-            <span id="password-error" class="field-error">
-              {{ getFieldError('password') }}
-            </span>
+            <small id="password-hint" class="field-hint">Utilize pelo menos 8 caracteres.</small>
+            <span id="password-error" class="field-error">{{ getFieldError('password') }}</span>
           </div>
-
           @if (errorMessage()) {
-            <div class="error-message" role="alert">
-              {{ errorMessage() }}
-            </div>
+            <div class="error-message" role="alert">{{ errorMessage() }}</div>
           }
-
           <button class="submit-button" type="submit" [disabled]="loading()">
             {{ loading() ? 'Criando conta...' : 'Criar minha conta' }}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
           </button>
         </fieldset>
       </form>
       <footer class="auth-footer">
-        Já possui uma conta?
-        <a routerLink="/login">Entrar</a>
+        <span>Já possui uma conta?</span>
+        <a routerLink="/login" class="auth-secondary">Entrar</a>
       </footer>
     }
   </section>

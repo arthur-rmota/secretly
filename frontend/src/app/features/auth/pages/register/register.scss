@@ -1,10 +1,2 @@
 @use '../../styles/auth-form';
-
-.success-link {
-  color: var(--color-primary);
-  font-weight: var(--font-weight-bold);
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
+.success-link { text-decoration: none; }

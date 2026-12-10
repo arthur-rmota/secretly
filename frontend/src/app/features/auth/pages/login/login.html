@@ -1,0 +1,138 @@
+<main class="auth-page">
+  <aside class="auth-presentation">
+    <div class="presentation-content">
+      <span class="presentation-eyebrow">
+        Pequenas surpresas. Grandes momentos.
+      </span>
+
+      <h2>
+        Transforme<br />
+        carinho em<br />
+        <em>surpresas.</em>
+      </h2>
+
+      <p>
+        Organize amigos secretos, compartilhe desejos
+        e crie momentos inesquecíveis com as pessoas
+        que importam.
+      </p>
+
+      <img
+        class="presentation-art"
+        src="/images/brand/auth-gifts.webp"
+        alt=""
+      />
+    </div>
+  </aside>
+
+  <section class="auth-card">
+    <div class="brand">
+      <img
+        class="brand-logo"
+        src="/images/brand/logo.webp"
+        alt="Secretly"
+      />
+    </div>
+
+    <header class="auth-header">
+      <h1>Bem-vindo de volta!</h1>
+      <p>Entre na sua conta para organizar seus eventos.</p>
+    </header>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset [disabled]="loading()">
+        <div class="form-field">
+          <label for="email">E-mail</label>
+
+          <input
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="seu@email.com"
+            autocomplete="email"
+            [class.invalid]="form.controls.email.touched && form.controls.email.invalid"
+            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+            aria-describedby="email-error"
+          />
+
+          <span id="email-error" class="field-error">
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              Informe um e-mail válido.
+            }
+          </span>
+        </div>
+
+        <div class="form-field">
+          <label for="password">Senha</label>
+
+          <div class="password-wrapper">
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              placeholder="Digite sua senha"
+              autocomplete="current-password"
+              [class.invalid]="form.controls.password.touched && form.controls.password.invalid"
+              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              aria-describedby="password-error"
+            />
+
+            <button
+              type="button"
+              class="password-toggle"
+              (click)="togglePassword()"
+            >
+              {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
+
+          <span id="password-error" class="field-error">
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              Informe uma senha válida.
+            }
+          </span>
+        </div>
+
+        <div class="forgot-password">
+          <a routerLink="/recuperar-senha">
+            Esqueci minha senha
+          </a>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="error-message" role="alert">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <button
+          type="submit"
+          class="submit-button"
+          [disabled]="loading()"
+        >
+          {{ loading() ? 'Entrando...' : 'Entrar' }}
+
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14m-6-6 6 6-6 6" />
+          </svg>
+        </button>
+      </fieldset>
+    </form>
+
+    <footer class="auth-footer">
+      <span>Ainda não tem uma conta?</span>
+
+      <a routerLink="/cadastro" class="auth-secondary">
+        Criar conta
+      </a>
+    </footer>
+  </section>
+</main>
