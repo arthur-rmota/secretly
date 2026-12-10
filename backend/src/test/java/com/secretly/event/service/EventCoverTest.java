@@ -30,7 +30,7 @@ import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
-
+import com.secretly.wish.enums.ImageAction;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -557,6 +557,96 @@ class EventCoverTest {
 
                 assertEquals(
                                 HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+
+                verifyNoInteractions(s3Client);
+        }
+
+        @ParameterizedTest
+        @EnumSource(ImageAction.class)
+        void shouldRespectWishImageAction(
+                        ImageAction action) throws Exception {
+
+                User host = createHost();
+
+                var event = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.id(),
+                                new CreateWishRequest("Livro", null),
+                                createImage("png"));
+
+                String previousKey = wishRepository
+                                .findById(wish.id())
+                                .orElseThrow()
+                                .getImageKey();
+
+                var updated = wishService.updateForHost(
+                                host.getEmail(),
+                                event.id(),
+                                wish.id(),
+                                new CreateWishRequest("Teclado", null),
+                                action,
+                                action == ImageAction.REPLACE
+                                                ? createImage("png")
+                                                : null);
+
+                String currentKey = wishRepository
+                                .findById(wish.id())
+                                .orElseThrow()
+                                .getImageKey();
+
+                switch (action) {
+                        case KEEP -> {
+                                assertEquals(previousKey, currentKey);
+                                assertTrue(updated.hasImage());
+                        }
+
+                        case REPLACE -> {
+                                assertNotNull(currentKey);
+                                assertNotEquals(previousKey, currentKey);
+                                assertTrue(updated.hasImage());
+                        }
+
+                        case REMOVE -> {
+                                assertNull(currentKey);
+                                assertFalse(updated.hasImage());
+                        }
+                }
+
+                verify(s3Client, never())
+                                .deleteObject(deletionOf(previousKey));
+        }
+
+        @Test
+        void shouldRejectWishImageReplacementWithoutFile() {
+                User host = createHost();
+
+                var event = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.id(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.updateForHost(
+                                                host.getEmail(),
+                                                event.id(),
+                                                wish.id(),
+                                                new CreateWishRequest("Livro", null),
+                                                ImageAction.REPLACE,
+                                                null));
+
+                assertEquals(
+                                HttpStatus.BAD_REQUEST,
                                 exception.getStatusCode());
 
                 verifyNoInteractions(s3Client);

@@ -36,7 +36,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
-
+import com.secretly.wish.enums.ImageAction;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -1924,6 +1924,205 @@ class EventServiceTest {
 
                 assertEquals(
                                 HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN, true",
+                        "REGISTRATION_CLOSED, true",
+                        "DRAWN, true",
+                        "CLOSED, false"
+        })
+        void shouldRespectEventStatusWhenUpdatingWishes(
+                        EventStatus status, boolean allowed) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var wish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                guest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                entityManager.flush();
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                var request = new CreateWishRequest(
+                                "  Teclado  ", "  Mecânico  ");
+
+                if (allowed) {
+                        var updated = wishService.updateForGuest(
+                                        event.getInviteCode(),
+                                        guest.accessToken(),
+                                        wish.id(),
+                                        request,
+                                        ImageAction.KEEP,
+                                        null);
+
+                        assertEquals(wish.id(), updated.id());
+                        assertEquals("Teclado", updated.name());
+                        assertEquals("Mecânico", updated.description());
+
+                        entityManager.flush();
+                        entityManager.clear();
+
+                        var wishes = wishService.listForGuest(
+                                        event.getInviteCode(),
+                                        guest.accessToken());
+
+                        assertEquals(1, wishes.size());
+                        assertEquals("Teclado", wishes.get(0).name());
+
+                } else {
+                        var exception = assertThrows(
+                                        ResponseStatusException.class,
+                                        () -> wishService.updateForGuest(
+                                                        event.getInviteCode(),
+                                                        guest.accessToken(),
+                                                        wish.id(),
+                                                        request,
+                                                        ImageAction.KEEP,
+                                                        null));
+
+                        assertEquals(
+                                        HttpStatus.CONFLICT,
+                                        exception.getStatusCode());
+                }
+        }
+
+        @Test
+        void shouldUpdateHostWish() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                new CreateWishRequest("Livro", "Descrição antiga"),
+                                null);
+
+                wishService.updateForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                wish.id(),
+                                new CreateWishRequest("Teclado", null),
+                                ImageAction.KEEP,
+                                null);
+
+                entityManager.flush();
+                entityManager.clear();
+
+                var updated = wishService.listForHost(
+                                host.getEmail(), event.getId()).get(0);
+
+                assertEquals(wish.id(), updated.id());
+                assertEquals("Teclado", updated.name());
+                assertNull(updated.description());
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "true", "false" })
+        void shouldRejectUpdatingAnotherParticipantWish(
+                        boolean asHost) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var firstGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var secondGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Maria"));
+
+                var wish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                firstGuest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var request = new CreateWishRequest("Teclado", null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> {
+                                        if (asHost) {
+                                                wishService.updateForHost(
+                                                                host.getEmail(),
+                                                                event.getId(),
+                                                                wish.id(),
+                                                                request,
+                                                                ImageAction.KEEP,
+                                                                null);
+                                        } else {
+                                                wishService.updateForGuest(
+                                                                event.getInviteCode(),
+                                                                secondGuest.accessToken(),
+                                                                wish.id(),
+                                                                request,
+                                                                ImageAction.KEEP,
+                                                                null);
+                                        }
+                                });
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectBlankNameWhenUpdatingWish() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.getId(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.updateForHost(
+                                                host.getEmail(),
+                                                event.getId(),
+                                                wish.id(),
+                                                new CreateWishRequest("   ", null),
+                                                ImageAction.KEEP,
+                                                null));
+
+                assertEquals(
+                                HttpStatus.BAD_REQUEST,
                                 exception.getStatusCode());
         }
 }

@@ -43,6 +43,8 @@ import com.secretly.participant.dto.JoinEventResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import com.secretly.wish.enums.ImageAction;
+import org.springframework.http.HttpMethod;
 import com.secretly.participant.dto.ParticipantSummaryResponse;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -1505,5 +1507,95 @@ class EventControllerTest {
 
                 verify(wishService).getImageForGuest(
                                 inviteCode, null, wishId);
+        }
+
+        @Test
+        void shouldUpdateHostWish() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                Cookie csrf = wishCsrfCookie();
+
+                when(wishService.updateForHost(
+                                eq(EMAIL),
+                                eq(eventId),
+                                eq(wishId),
+                                any(CreateWishRequest.class),
+                                eq(ImageAction.KEEP),
+                                isNull()))
+                                .thenReturn(new WishResponse(
+                                                wishId,
+                                                "Livro",
+                                                null,
+                                                false,
+                                                Instant.now(),
+                                                Instant.now()));
+
+                mockMvc.perform(
+                                multipart(
+                                                HttpMethod.PUT,
+                                                "/api/events/{eventId}/wishes/{wishId}",
+                                                eventId, wishId)
+                                                .file(wishPart())
+                                                .param("imageAction", "KEEP")
+                                                .cookie(csrf)
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("Livro"))
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldUpdateGuestWish() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                String token = "a".repeat(43);
+                Cookie csrf = wishCsrfCookie();
+
+                when(wishService.updateForGuest(
+                                eq(inviteCode),
+                                eq(token),
+                                eq(wishId),
+                                any(CreateWishRequest.class),
+                                eq(ImageAction.REMOVE),
+                                isNull()))
+                                .thenReturn(new WishResponse(
+                                                wishId,
+                                                "Livro",
+                                                null,
+                                                false,
+                                                Instant.now(),
+                                                Instant.now()));
+
+                mockMvc.perform(
+                                multipart(
+                                                HttpMethod.PUT,
+                                                "/api/guest/{inviteCode}/wishes/{wishId}",
+                                                inviteCode, wishId)
+                                                .file(wishPart())
+                                                .param("imageAction", "REMOVE")
+                                                .cookie(csrf, new Cookie(
+                                                                "SECRETLY_GUEST", token))
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.hasImage").value(false));
+        }
+
+        @Test
+        void shouldRejectWishUpdateWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                multipart(
+                                                HttpMethod.PUT,
+                                                "/api/events/{eventId}/wishes/{wishId}",
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID())
+                                                .file(wishPart())
+                                                .param("imageAction", "KEEP"))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(wishService);
         }
 }
