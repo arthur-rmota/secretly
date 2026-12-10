@@ -317,4 +317,32 @@ public class ParticipantService {
 
                 return requireGuest(inviteCode, accessToken);
         }
+
+        @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+        public Participant requireHostForRead(
+                        String hostEmail,
+                        UUID eventId) {
+
+                Event event = eventRepository
+                                .findByIdAndHost_Email(eventId, hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Evento não encontrado."));
+
+                return participantRepository
+                                .findByEvent_IdAndUser_Email(
+                                                event.getId(),
+                                                hostEmail)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Participação não encontrada."));
+        }
+
+        @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+        public Participant requireGuestForRead(
+                        UUID inviteCode,
+                        String accessToken) {
+
+                return requireGuest(inviteCode, accessToken);
+        }
 }

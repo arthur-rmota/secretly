@@ -8,7 +8,7 @@ import com.secretly.wish.dto.CreateWishRequest;
 import com.secretly.wish.dto.WishResponse;
 import com.secretly.wish.entity.Wish;
 import com.secretly.wish.repository.WishRepository;
-
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,5 +125,84 @@ public class WishService {
                 wish.getImageKey() != null,
                 wish.getCreatedAt(),
                 wish.getUpdatedAt());
+    }
+
+    private List<WishResponse> list(
+            Participant participant) {
+
+        return wishRepository.findAllByParticipant_IdOrderByCreatedAtDescIdDesc(
+                participant.getId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private ImageStorageService.StoredImage getImage(
+            Participant participant,
+            UUID wishId) {
+
+        Wish wish = wishRepository
+                .findByIdAndParticipant_Id(
+                        wishId,
+                        participant.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Desejo não encontrado."));
+
+        String imageKey = wish.getImageKey();
+
+        if (imageKey == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Imagem não encontrada.");
+        }
+
+        return imageStorageService.downloadImage(imageKey);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WishResponse> listForHost(
+            String hostEmail,
+            UUID eventId) {
+
+        Participant participant = participantService
+                .requireHostForRead(hostEmail, eventId);
+
+        return list(participant);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WishResponse> listForGuest(
+            UUID inviteCode,
+            String accessToken) {
+
+        Participant participant = participantService
+                .requireGuestForRead(inviteCode, accessToken);
+
+        return list(participant);
+    }
+
+    @Transactional(readOnly = true)
+    public ImageStorageService.StoredImage getImageForHost(
+            String hostEmail,
+            UUID eventId,
+            UUID wishId) {
+
+        Participant participant = participantService
+                .requireHostForRead(hostEmail, eventId);
+
+        return getImage(participant, wishId);
+    }
+
+    @Transactional(readOnly = true)
+    public ImageStorageService.StoredImage getImageForGuest(
+            UUID inviteCode,
+            String accessToken,
+            UUID wishId) {
+
+        Participant participant = participantService
+                .requireGuestForRead(inviteCode, accessToken);
+
+        return getImage(participant, wishId);
     }
 }
