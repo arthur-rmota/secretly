@@ -7,12 +7,12 @@ import com.secretly.event.enums.EventStatus;
 import com.secretly.event.repository.EventRepository;
 import com.secretly.participant.entity.Participant;
 import com.secretly.participant.repository.ParticipantRepository;
-
+import com.secretly.draw.dto.DrawResultResponse;
+import com.secretly.participant.service.ParticipantService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,17 +25,20 @@ public class DrawService {
     private final EventRepository eventRepository;
     private final ParticipantRepository participantRepository;
     private final DrawResultRepository drawResultRepository;
+    private final ParticipantService participantService;
 
     private final SecureRandom random = new SecureRandom();
 
     public DrawService(
             EventRepository eventRepository,
             ParticipantRepository participantRepository,
-            DrawResultRepository drawResultRepository) {
+            DrawResultRepository drawResultRepository,
+            ParticipantService participantService) {
 
         this.eventRepository = eventRepository;
         this.participantRepository = participantRepository;
         this.drawResultRepository = drawResultRepository;
+        this.participantService = participantService;
     }
 
     @Transactional
@@ -86,6 +89,53 @@ public class DrawService {
         drawResultRepository.saveAllAndFlush(results);
 
         event.markAsDrawn();
+    }
+
+    @Transactional(readOnly = true)
+    public DrawResultResponse getResultForHost(
+            String hostEmail,
+            UUID eventId) {
+
+        Participant participant = participantService
+                .requireHostForRead(hostEmail, eventId);
+
+        return getResult(participant);
+    }
+
+    @Transactional(readOnly = true)
+    public DrawResultResponse getResultForGuest(
+            UUID inviteCode,
+            String accessToken) {
+
+        Participant participant = participantService
+                .requireGuestForRead(inviteCode, accessToken);
+
+        return getResult(participant);
+    }
+
+    private DrawResultResponse getResult(
+            Participant participant) {
+
+        Event event = participant.getEvent();
+
+        if (event.getStatus() != EventStatus.DRAWN &&
+                event.getStatus() != EventStatus.CLOSED) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "O sorteio ainda não foi realizado.");
+        }
+
+        DrawResult result = drawResultRepository
+                .findByEvent_IdAndGiver_Id(
+                        event.getId(),
+                        participant.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Resultado não encontrado."));
+
+        return new DrawResultResponse(
+                result.getReceiver().getName());
     }
 
     private List<Participant> shuffleReceivers(

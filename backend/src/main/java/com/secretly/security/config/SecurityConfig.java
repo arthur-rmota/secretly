@@ -46,6 +46,7 @@ public class SecurityConfig {
                                                                 "/api/invites/*",
                                                                 "/api/invites/*/cover",
                                                                 "/api/guest/*/me",
+                                                                "/api/guest/*/draw/me",
                                                                 "/api/guest/*/wishes",
                                                                 "/api/guest/*/wishes/*/image")
                                                 .permitAll()
