@@ -651,4 +651,77 @@ class EventCoverTest {
 
                 verifyNoInteractions(s3Client);
         }
+
+        @ParameterizedTest
+        @ValueSource(booleans = { true, false })
+        void shouldDeleteWishImageOnlyAfterCommit(
+                        boolean commitDeletion) throws Exception {
+
+                User host = createHost();
+
+                var event = eventService.create(
+                                host.getEmail(),
+                                eventRequest());
+
+                var wish = wishService.createForHost(
+                                host.getEmail(),
+                                event.id(),
+                                new CreateWishRequest("Livro", null),
+                                createImage("png"));
+
+                String imageKey = wishRepository
+                                .findById(wish.id())
+                                .orElseThrow()
+                                .getImageKey();
+
+                TestTransaction.flagForCommit();
+                TestTransaction.end();
+
+                try {
+                        TestTransaction.start();
+
+                        wishService.deleteForHost(
+                                        host.getEmail(),
+                                        event.id(),
+                                        wish.id());
+
+                        verify(s3Client, never())
+                                        .deleteObject(deletionOf(imageKey));
+
+                        if (commitDeletion) {
+                                TestTransaction.flagForCommit();
+                        } else {
+                                TestTransaction.flagForRollback();
+                        }
+
+                        TestTransaction.end();
+
+                        if (commitDeletion) {
+                                verify(s3Client)
+                                                .deleteObject(deletionOf(imageKey));
+
+                                assertFalse(
+                                                wishRepository.existsById(wish.id()));
+                        } else {
+                                verify(s3Client, never())
+                                                .deleteObject(deletionOf(imageKey));
+
+                                assertTrue(
+                                                wishRepository.existsById(wish.id()));
+                        }
+
+                } finally {
+                        if (TestTransaction.isActive()) {
+                                TestTransaction.flagForRollback();
+                                TestTransaction.end();
+                        }
+
+                        if (wishRepository.existsById(wish.id())) {
+                                wishRepository.deleteById(wish.id());
+                        }
+
+                        eventRepository.deleteById(event.id());
+                        userRepository.deleteById(host.getId());
+                }
+        }
 }

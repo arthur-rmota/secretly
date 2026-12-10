@@ -1598,4 +1598,71 @@ class EventControllerTest {
 
                 verifyNoInteractions(wishService);
         }
+
+        @Test
+        void shouldDeleteHostWish() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                Cookie csrf = wishCsrfCookie();
+
+                mockMvc.perform(
+                                delete("/api/events/{eventId}/wishes/{wishId}",
+                                                eventId, wishId)
+                                                .cookie(csrf)
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isNoContent())
+                                .andExpect(content().string(""));
+
+                verify(wishService).deleteForHost(
+                                EMAIL, eventId, wishId);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldDeleteGuestWish() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                String token = "a".repeat(43);
+
+                Cookie csrf = wishCsrfCookie();
+
+                mockMvc.perform(
+                                delete("/api/guest/{inviteCode}/wishes/{wishId}",
+                                                inviteCode, wishId)
+                                                .cookie(csrf, new Cookie("SECRETLY_GUEST", token))
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isNoContent());
+
+                verify(wishService).deleteForGuest(
+                                inviteCode, token, wishId);
+        }
+
+        @Test
+        void shouldRejectWishDeletionWithoutCsrf() throws Exception {
+                mockMvc.perform(
+                                delete("/api/events/{eventId}/wishes/{wishId}",
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID()))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(wishService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousHostWishDeletion() throws Exception {
+                Cookie csrf = wishCsrfCookie();
+
+                mockMvc.perform(
+                                delete("/api/events/{eventId}/wishes/{wishId}",
+                                                UUID.randomUUID(),
+                                                UUID.randomUUID())
+                                                .cookie(csrf)
+                                                .header("X-XSRF-TOKEN", csrf.getValue()))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(wishService);
+        }
 }

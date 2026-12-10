@@ -2125,4 +2125,153 @@ class EventServiceTest {
                                 HttpStatus.BAD_REQUEST,
                                 exception.getStatusCode());
         }
+
+        @ParameterizedTest
+        @CsvSource({
+                        "OPEN, true, true",
+                        "REGISTRATION_CLOSED, true, true",
+                        "DRAWN, true, true",
+                        "CLOSED, true, false",
+                        "OPEN, false, true",
+                        "REGISTRATION_CLOSED, false, true",
+                        "DRAWN, false, true",
+                        "CLOSED, false, false"
+        })
+        void shouldRespectEventStatusWhenDeletingWishes(
+                        EventStatus status,
+                        boolean asHost,
+                        boolean allowed) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var guest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var request = new CreateWishRequest("Livro", null);
+
+                var wish = asHost
+                                ? wishService.createForHost(
+                                                host.getEmail(), event.getId(), request, null)
+                                : wishService.createForGuest(
+                                                event.getInviteCode(), guest.accessToken(), request, null);
+
+                entityManager.flush();
+
+                jdbcTemplate.update(
+                                "UPDATE events SET status = ? WHERE id = ?",
+                                status.name(),
+                                event.getId());
+
+                entityManager.clear();
+
+                Runnable deletion = () -> {
+                        if (asHost) {
+                                wishService.deleteForHost(
+                                                host.getEmail(), event.getId(), wish.id());
+                        } else {
+                                wishService.deleteForGuest(
+                                                event.getInviteCode(), guest.accessToken(), wish.id());
+                        }
+                };
+
+                if (allowed) {
+                        deletion.run();
+
+                        entityManager.flush();
+                        entityManager.clear();
+
+                        assertFalse(wishRepository.existsById(wish.id()));
+
+                        var wishes = asHost
+                                        ? wishService.listForHost(
+                                                        host.getEmail(), event.getId())
+                                        : wishService.listForGuest(
+                                                        event.getInviteCode(), guest.accessToken());
+
+                        assertTrue(wishes.isEmpty());
+
+                } else {
+                        var exception = assertThrows(
+                                        ResponseStatusException.class,
+                                        deletion::run);
+
+                        assertEquals(
+                                        HttpStatus.CONFLICT,
+                                        exception.getStatusCode());
+                }
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "true", "false" })
+        void shouldRejectDeletingAnotherParticipantWish(
+                        boolean asHost) {
+
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                participantRepository.saveAndFlush(
+                                new Participant(event, host, "Anfitrião"));
+
+                var firstGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Felipe"));
+
+                var secondGuest = participantService.join(
+                                event.getInviteCode(),
+                                new JoinEventRequest("Maria"));
+
+                var wish = wishService.createForGuest(
+                                event.getInviteCode(),
+                                firstGuest.accessToken(),
+                                new CreateWishRequest("Livro", null),
+                                null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> {
+                                        if (asHost) {
+                                                wishService.deleteForHost(
+                                                                host.getEmail(),
+                                                                event.getId(),
+                                                                wish.id());
+                                        } else {
+                                                wishService.deleteForGuest(
+                                                                event.getInviteCode(),
+                                                                secondGuest.accessToken(),
+                                                                wish.id());
+                                        }
+                                });
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+        }
+
+        @Test
+        void shouldRejectWishDeletionWithoutGuestToken() {
+                User host = createHost("Anfitrião");
+
+                Event event = createTestEvent(
+                                host, "Amigo secreto", null, null, null);
+
+                var exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> wishService.deleteForGuest(
+                                                event.getInviteCode(),
+                                                null,
+                                                UUID.randomUUID()));
+
+                assertEquals(
+                                HttpStatus.UNAUTHORIZED,
+                                exception.getStatusCode());
+        }
 }
