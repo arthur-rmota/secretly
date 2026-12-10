@@ -342,3 +342,23 @@
     font-size: var(--font-size-xs);
   }
 }
+
+:host-context(.host-wishes) {
+  .wish-section {
+    padding: 0;
+    border-top: none;
+    gap: 16px;
+  }
+
+  .wish-icon {
+    display: none;
+  }
+
+  .closed-message {
+    line-height: 1.6;
+  }
+
+  .add-wish-button {
+    border-radius: var(--radius-full);
+  }
+}

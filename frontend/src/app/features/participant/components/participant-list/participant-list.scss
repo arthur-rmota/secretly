@@ -5,9 +5,8 @@
 
 .participants-section {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   padding: 24px 20px;
-  border-top: 1px solid var(--color-border);
 }
 
 .participants-header {
@@ -527,4 +526,23 @@
   .remove-button {
     transition: none;
   }
+}
+.participants-icon,
+.host-icon,
+.confirmed-icon {
+  display: none;
+}
+
+.refresh-button {
+  border-radius: var(--radius-full);
+}
+
+.participants-count {
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.participants-summary {
+  flex-wrap: wrap;
 }
