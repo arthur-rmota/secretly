@@ -33,7 +33,7 @@
   }
 
   @if (!canCreate()) {
-    <p class="closed-message">Este evento foi encerrado. Não é possível adicionar novos desejos.</p>
+    <p class="closed-message">Este evento foi encerrado. Não é possível alterar seus desejos.</p>
   } @else if (!showForm()) {
     <button type="button" class="primary-button add-wish-button" (click)="openForm()">
       <svg
@@ -53,8 +53,9 @@
     </button>
   } @else {
     <form class="wish-form" [formGroup]="form" (ngSubmit)="submit()">
-      <h3>Adicionar presente</h3>
-
+      <h3>
+        {{ isEditing() ? 'Editar presente' : 'Adicionar presente' }}
+      </h3>
       <div class="form-field">
         <label for="wish-name"> Nome do presente * </label>
 
@@ -95,6 +96,24 @@
         <label for="wish-image"> Foto (opcional) </label>
 
         <div class="image-upload">
+          @if (editingWish()?.hasImage && !image()) {
+            <div class="existing-image">
+              <strong>
+                {{
+                  removeExistingImage() ? 'A foto atual será removida' : 'A foto atual será mantida'
+                }}
+              </strong>
+
+              <button
+                type="button"
+                class="clear-image"
+                [disabled]="saving()"
+                (click)="toggleExistingImage()"
+              >
+                {{ removeExistingImage() ? 'Manter foto atual' : 'Remover foto atual' }}
+              </button>
+            </div>
+          }
           <input
             #fileInput
             id="wish-image"
@@ -117,7 +136,7 @@
               [disabled]="saving()"
               (click)="clearImage(fileInput)"
             >
-              Remover foto
+              {{ isEditing() ? 'Limpar nova foto' : 'Remover foto' }}
             </button>
           }
 
@@ -155,7 +174,7 @@
             !!imageError()
           "
         >
-          {{ saving() ? 'Adicionando...' : 'Adicionar desejo' }}
+          {{ saving() ? 'Salvando...' : isEditing() ? 'Salvar alterações' : 'Adicionar desejo' }}
         </button>
       </div>
     </form>

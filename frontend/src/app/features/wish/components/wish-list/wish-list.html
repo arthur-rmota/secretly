@@ -1,73 +1,108 @@
 <section class="wish-list-section">
-  <app-wish-create
-    [mode]="mode()"
-    [contextId]="contextId()"
-    [eventStatus]="eventStatus()"
-    (wishCreated)="retry()"
-    (accessExpired)="accessExpired.emit()"
-    [class.guest-wishes]="mode() === 'guest'"
-  />
+  <section class="wish-list-section" #wishSection>
+    <app-wish-create
+      #wishForm
+      [mode]="mode()"
+      [contextId]="contextId()"
+      [eventStatus]="eventStatus()"
+      (wishCreated)="retry()"
+      (wishUpdated)="retry()"
+      (accessExpired)="accessExpired.emit()"
+      [class.guest-wishes]="mode() === 'guest'"
+    />
 
-  @if (state(); as view) {
-    @switch (view.status) {
-      @case ('loading') {
-        <div class="feedback-state" role="status">
-          <span class="spinner" aria-hidden="true"></span>
+    @if (state(); as view) {
+      @switch (view.status) {
+        @case ('loading') {
+          <div class="feedback-state" role="status">
+            <span class="spinner" aria-hidden="true"></span>
 
-          <p>Carregando seus desejos...</p>
-        </div>
-      }
-
-      @case ('ready') {
-        @if (view.wishes.length === 0) {
-          <div class="empty-state">
-            <h3>Nenhum desejo adicionado</h3>
-
-            <p>Sua lista de desejos está vazia.</p>
-          </div>
-        } @else {
-          <div class="wish-list-header">
-            <h3>Meus presentes</h3>
-
-            <span>{{ view.wishes.length }} item(ns)</span>
-          </div>
-
-          <div class="wish-grid">
-            @for (wish of view.wishes; track wish.id) {
-              <article class="wish-card">
-                @if (wish.hasImage) {
-                  <img
-                    class="wish-image"
-                    [src]="getImageUrl(wish.id)"
-                    [alt]="'Foto de ' + wish.name"
-                    loading="lazy"
-                  />
-                }
-
-                <div class="wish-content">
-                  <h3>{{ wish.name }}</h3>
-
-                  @if (wish.description) {
-                    <p>{{ wish.description }}</p>
-                  }
-                </div>
-              </article>
-            }
+            <p>Carregando seus desejos...</p>
           </div>
         }
-      }
 
-      @case ('error') {
-        <div class="feedback-state" role="alert">
-          <p>Não foi possível carregar seus desejos.</p>
+        @case ('ready') {
+          @if (view.wishes.length === 0) {
+            <div class="empty-state">
+              <h3>Nenhum desejo adicionado</h3>
 
-          <button type="button" (click)="retry()">Tentar novamente</button>
-        </div>
-      }
+              <p>Sua lista de desejos está vazia.</p>
+            </div>
+          } @else {
+            <div class="wish-list-header">
+              <h3>Meus presentes</h3>
 
-      @case ('unauthorized') {
-        <p role="alert">Seu acesso expirou.</p>
+              <span>{{ view.wishes.length }} item(ns)</span>
+            </div>
+
+            <div class="wish-grid">
+              @for (wish of view.wishes; track wish.id) {
+                <article class="wish-card">
+                  @if (wish.hasImage) {
+                    <img
+                      class="wish-image"
+                      [src]="getImageUrl(wish.id)"
+                      [alt]="'Foto de ' + wish.name"
+                      loading="lazy"
+                    />
+                  }
+
+                  <div class="wish-content">
+                    <h3>{{ wish.name }}</h3>
+
+                    @if (wish.description) {
+                      <p>{{ wish.description }}</p>
+                    }
+
+                    @if (eventStatus() !== 'CLOSED') {
+                      <div class="wish-actions">
+                        <button
+                          type="button"
+                          class="edit-wish-button"
+                          [disabled]="wishForm.showForm() || wishForm.saving()"
+                          [attr.aria-label]="'Editar ' + wish.name"
+                          (click)="
+                            wishForm.openEdit(wish); wishSection.scrollIntoView({ block: 'start' })
+                          "
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.7"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="m16 3 5 5L9 20l-6 1 1-6Z" />
+                            <path d="m13 6 5 5" />
+                          </svg>
+
+                          Editar
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        }
+
+        @case ('error') {
+          <div class="feedback-state" role="alert">
+            <p>Não foi possível carregar seus desejos.</p>
+
+            <button type="button" (click)="retry()">Tentar novamente</button>
+          </div>
+        }
+
+        @case ('unauthorized') {
+          <p role="alert">Seu acesso expirou.</p>
+        }
       }
     }
-  }
+  </section>
 </section>

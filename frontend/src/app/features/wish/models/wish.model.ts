@@ -13,3 +13,5 @@ export interface WishResponse {
 }
 
 export type WishMode = 'host' | 'guest';
+
+export type ImageAction = 'KEEP' | 'REPLACE' | 'REMOVE';

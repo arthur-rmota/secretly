@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
-
-import { CreateWishRequest, WishResponse } from '../models/wish.model';
+import { CreateWishRequest, WishResponse, ImageAction } from '../models/wish.model';
 
 @Injectable({
   providedIn: 'root',
@@ -40,6 +39,62 @@ export class WishService {
 
   getGuestImageUrl(inviteCode: string, wishId: string): string {
     return `/api/guest/${encodeURIComponent(inviteCode)}/wishes/${encodeURIComponent(wishId)}/image`;
+  }
+
+  updateForHost(
+    eventId: string,
+    wishId: string,
+    request: CreateWishRequest,
+    imageAction: ImageAction,
+    image: File | null,
+  ): Observable<WishResponse> {
+    return this.update(
+      `/api/events/${encodeURIComponent(eventId)}/wishes/${encodeURIComponent(wishId)}`,
+      request,
+      imageAction,
+      image,
+    );
+  }
+
+  updateForGuest(
+    inviteCode: string,
+    wishId: string,
+    request: CreateWishRequest,
+    imageAction: ImageAction,
+    image: File | null,
+  ): Observable<WishResponse> {
+    return this.update(
+      `/api/guest/${encodeURIComponent(inviteCode)}/wishes/${encodeURIComponent(wishId)}`,
+      request,
+      imageAction,
+      image,
+    );
+  }
+
+  private update(
+    url: string,
+    request: CreateWishRequest,
+    imageAction: ImageAction,
+    image: File | null,
+  ): Observable<WishResponse> {
+    const formData = new FormData();
+
+    formData.append(
+      'wish',
+      new Blob([JSON.stringify(request)], {
+        type: 'application/json',
+      }),
+    );
+
+    formData.append('imageAction', imageAction);
+
+    if (imageAction === 'REPLACE' && image) {
+      formData.append('image', image);
+    }
+
+    return this.http
+      .get<void>('/api/auth/csrf')
+      .pipe(switchMap(() => this.http.put<WishResponse>(url, formData)));
   }
 
   private create(

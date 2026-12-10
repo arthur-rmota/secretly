@@ -1,15 +1,10 @@
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
-
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-
 import { EventStatus } from '../../../events/models/event.model';
-
-import { CreateWishRequest, WishMode } from '../../models/wish.model';
-
+import { CreateWishRequest, WishMode, WishResponse, ImageAction } from '../../models/wish.model';
 import { WishService } from '../../services/wish.service';
 
 @Component({
@@ -27,10 +22,21 @@ export class WishCreate {
   readonly eventStatus = input.required<EventStatus>();
   readonly accessExpired = output<void>();
   readonly wishCreated = output<void>();
+  readonly wishUpdated = output<void>();
+  readonly editingWish = signal<WishResponse | null>(null);
+  readonly isEditing = computed(() => this.editingWish() !== null);
+  readonly removeExistingImage = signal(false);
   readonly canCreate = computed(() => this.eventStatus() !== 'CLOSED');
   readonly showForm = signal(false);
   readonly saving = signal(false);
   readonly image = signal<File | null>(null);
+  readonly imageAction = computed<ImageAction>(() => {
+    if (this.image()) {
+      return 'REPLACE';
+    }
+
+    return this.removeExistingImage() ? 'REMOVE' : 'KEEP';
+  });
   readonly imageError = signal('');
   readonly error = signal('');
   readonly success = signal('');
@@ -53,6 +59,24 @@ export class WishCreate {
 
     this.resetForm();
     this.success.set('');
+    this.showForm.set(true);
+  }
+
+  openEdit(wish: WishResponse): void {
+    if (!this.canCreate() || this.saving()) {
+      return;
+    }
+
+    this.resetForm();
+    this.success.set('');
+
+    this.editingWish.set(wish);
+
+    this.form.setValue({
+      name: wish.name,
+      description: wish.description ?? '',
+    });
+
     this.showForm.set(true);
   }
 
@@ -89,12 +113,21 @@ export class WishCreate {
     }
 
     this.image.set(file);
+    this.removeExistingImage.set(false);
   }
 
   clearImage(input: HTMLInputElement): void {
     this.image.set(null);
     this.imageError.set('');
     input.value = '';
+  }
+
+  toggleExistingImage(): void {
+    if (this.saving() || !this.editingWish()?.hasImage) {
+      return;
+    }
+
+    this.removeExistingImage.update((value) => !value);
   }
 
   submit(): void {
@@ -118,12 +151,29 @@ export class WishCreate {
     this.error.set('');
     this.success.set('');
 
-    const creation$ =
-      this.mode() === 'host'
+    const editingWish = this.editingWish();
+
+    const request$ = editingWish
+      ? this.mode() === 'host'
+        ? this.wishService.updateForHost(
+            this.contextId(),
+            editingWish.id,
+            request,
+            this.imageAction(),
+            this.image(),
+          )
+        : this.wishService.updateForGuest(
+            this.contextId(),
+            editingWish.id,
+            request,
+            this.imageAction(),
+            this.image(),
+          )
+      : this.mode() === 'host'
         ? this.wishService.createForHost(this.contextId(), request, this.image())
         : this.wishService.createForGuest(this.contextId(), request, this.image());
 
-    creation$
+    request$
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
@@ -133,8 +183,13 @@ export class WishCreate {
           this.resetForm();
           this.showForm.set(false);
 
-          this.success.set('Desejo adicionado com sucesso!');
-          this.wishCreated.emit();
+          if (editingWish) {
+            this.success.set('Desejo atualizado com sucesso!');
+            this.wishUpdated.emit();
+          } else {
+            this.success.set('Desejo adicionado com sucesso!');
+            this.wishCreated.emit();
+          }
         },
 
         error: (error: HttpErrorResponse) => {
@@ -144,7 +199,12 @@ export class WishCreate {
           }
 
           if (error.status === 409) {
-            this.error.set('Não é possível adicionar desejos neste evento.');
+            this.error.set('Não é possível alterar desejos neste evento.');
+            return;
+          }
+
+          if (error.status === 404 && editingWish) {
+            this.error.set('Desejo não encontrado.');
             return;
           }
 
@@ -153,7 +213,11 @@ export class WishCreate {
             return;
           }
 
-          this.error.set('Não foi possível adicionar o desejo. Tente novamente.');
+          this.error.set(
+            editingWish
+              ? 'Não foi possível atualizar o desejo. Tente novamente.'
+              : 'Não foi possível adicionar o desejo. Tente novamente.',
+          );
         },
       });
   }
@@ -163,5 +227,7 @@ export class WishCreate {
     this.image.set(null);
     this.imageError.set('');
     this.error.set('');
+    this.editingWish.set(null);
+    this.removeExistingImage.set(false);
   }
 }
