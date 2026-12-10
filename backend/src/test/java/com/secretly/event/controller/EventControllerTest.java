@@ -1302,4 +1302,208 @@ class EventControllerTest {
 
                 verifyNoInteractions(wishService);
         }
+
+        @Test
+        void shouldListHostWishes() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                when(wishService.listForHost(EMAIL, eventId))
+                                .thenReturn(List.of(
+                                                new WishResponse(
+                                                                wishId,
+                                                                "Livro",
+                                                                "Qualquer edição",
+                                                                true,
+                                                                Instant.now(),
+                                                                Instant.now())));
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/wishes", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id")
+                                                .value(wishId.toString()))
+                                .andExpect(jsonPath("$[0].name").value("Livro"))
+                                .andExpect(jsonPath("$[0].hasImage").value(true))
+                                .andExpect(jsonPath("$[0].imageKey").doesNotExist())
+                                .andExpect(jsonPath("$[0].participant").doesNotExist());
+
+                verify(wishService).listForHost(EMAIL, eventId);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldListGuestWishes() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                String token = "a".repeat(43);
+
+                when(wishService.listForGuest(inviteCode, token))
+                                .thenReturn(List.of(
+                                                new WishResponse(
+                                                                UUID.randomUUID(),
+                                                                "Chocolate",
+                                                                null,
+                                                                false,
+                                                                Instant.now(),
+                                                                Instant.now())));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/wishes", inviteCode)
+                                                .cookie(new Cookie("SECRETLY_GUEST", token)))
+                                .andExpect(status().isOk())
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].name").value("Chocolate"))
+                                .andExpect(jsonPath("$[0].accessToken").doesNotExist())
+                                .andExpect(jsonPath("$[0].imageKey").doesNotExist());
+
+                verify(wishService).listForGuest(inviteCode, token);
+        }
+
+        @Test
+        void shouldReturnEmptyHostWishList() throws Exception {
+                UUID eventId = UUID.randomUUID();
+
+                when(wishService.listForHost(EMAIL, eventId))
+                                .thenReturn(List.of());
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/wishes", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(content().json("[]"))
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"));
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectAnonymousHostWishAccess() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/wishes", eventId))
+                                .andExpect(status().isUnauthorized());
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/wishes/{wishId}/image",
+                                                eventId, wishId))
+                                .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(wishService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectGuestWishListWithoutCookie() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+
+                when(wishService.listForGuest(inviteCode, null))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/wishes", inviteCode))
+                                .andExpect(status().isUnauthorized());
+
+                verify(wishService).listForGuest(inviteCode, null);
+        }
+
+        @Test
+        void shouldDownloadHostWishImage() throws Exception {
+                UUID eventId = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                byte[] image = { 1, 2, 3, 4 };
+
+                when(wishService.getImageForHost(
+                                EMAIL, eventId, wishId))
+                                .thenReturn(new ImageStorageService.StoredImage(
+                                                image, "image/png"));
+
+                mockMvc.perform(
+                                get("/api/events/{eventId}/wishes/{wishId}/image",
+                                                eventId, wishId))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                                .andExpect(content().bytes(image))
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"));
+
+                verify(wishService).getImageForHost(
+                                EMAIL, eventId, wishId);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldDownloadGuestWishImage() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                String token = "a".repeat(43);
+
+                byte[] image = { 1, 2, 3, 4 };
+
+                when(wishService.getImageForGuest(
+                                inviteCode, token, wishId))
+                                .thenReturn(new ImageStorageService.StoredImage(
+                                                image, "image/png"));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/wishes/{wishId}/image",
+                                                inviteCode, wishId)
+                                                .cookie(new Cookie("SECRETLY_GUEST", token)))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                                .andExpect(content().bytes(image))
+                                .andExpect(header().string(
+                                                "Cache-Control", "no-store"));
+
+                verify(wishService).getImageForGuest(
+                                inviteCode, token, wishId);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectInaccessibleGuestWishImage() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                String token = "a".repeat(43);
+
+                when(wishService.getImageForGuest(
+                                inviteCode, token, wishId))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/wishes/{wishId}/image",
+                                                inviteCode, wishId)
+                                                .cookie(new Cookie("SECRETLY_GUEST", token)))
+                                .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @WithAnonymousUser
+        void shouldRejectGuestWishImageWithoutCookie() throws Exception {
+                UUID inviteCode = UUID.randomUUID();
+                UUID wishId = UUID.randomUUID();
+
+                when(wishService.getImageForGuest(
+                                inviteCode, null, wishId))
+                                .thenThrow(new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED));
+
+                mockMvc.perform(
+                                get("/api/guest/{inviteCode}/wishes/{wishId}/image",
+                                                inviteCode, wishId))
+                                .andExpect(status().isUnauthorized());
+
+                verify(wishService).getImageForGuest(
+                                inviteCode, null, wishId);
+        }
 }
