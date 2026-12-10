@@ -11,15 +11,14 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-
+import javax.imageio.ImageWriteParam;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.MemoryCacheImageInputStream;
-
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -137,10 +136,39 @@ public class ImageStorageService {
                                                 ? "image/jpeg"
                                                 : "image/png";
 
-                                boolean encoded = ImageIO.write(
-                                                image,
-                                                jpeg ? "jpeg" : "png",
-                                                output);
+                                boolean encoded;
+
+                                if (jpeg) {
+                                        var writer = ImageIO
+                                                        .getImageWritersByFormatName("jpeg")
+                                                        .next();
+
+                                        try (var imageOutput = new MemoryCacheImageOutputStream(output)) {
+
+                                                writer.setOutput(imageOutput);
+
+                                                var params = writer.getDefaultWriteParam();
+
+                                                params.setCompressionMode(
+                                                                ImageWriteParam.MODE_EXPLICIT);
+
+                                                params.setCompressionQuality(0.95f);
+
+                                                writer.write(
+                                                                null,
+                                                                new javax.imageio.IIOImage(image, null, null),
+                                                                params);
+
+                                                imageOutput.flush();
+
+                                                encoded = true;
+
+                                        } finally {
+                                                writer.dispose();
+                                        }
+                                } else {
+                                        encoded = ImageIO.write(image, "png", output);
+                                }
 
                                 if (!encoded || output.size() > MAX_BYTES) {
                                         throw invalidImage(
